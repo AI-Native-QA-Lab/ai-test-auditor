@@ -305,3 +305,32 @@ RED/GREEN：新增两项回归先观察到期望 WEAK、实际 FAKE；实现后�
 GitHub 上 `naodeng/ai-test-auditor` 和 `AI-Native-QA-Lab/ai-test-auditor` 的简介与 Topics 已统一为 source-only static analysis 定位及 10 个技术/用途主题。通过独立临时克隆核实，两边远端 `main` 当前都指向 `b8025df`；该提交比本地工作区的 `d981573` 多 1 个合并提交，并已包含 Node `node:test` 支持。本地 `.git` 元数据不可写；本次提交/推送经用户明确授权后在临时克隆中完成，只包含本轮四个目标文件。
 
 验证：`tests/docs-contract.test.ts` 通过；`npm test` 通过 23 个文件、385 项；lint、typecheck、build、README/`package.json` Prettier 和 30 个本地 Markdown 链接检查通过。`node dist/cli.js review benchmarks --format json` 提取 44 个回调，报告 12 个 `FAKE`、18 个 `WEAK`、14 个 `UNASSESSED`；退出码 `1` 是 fixture 中存在确定性 finding 的预期结果。全仓 `npm run format:check` 只因本机 `.git/info/exclude` 忽略的 `.impeccable/hook.cache.json` 格式问题退出 `1`，该缓存未修改。
+
+## 2026-12-18 v1.2.2 与 v1.3 优化计划
+
+根据本轮代码审查，将正确性、安全、静态分析与验证改进整理为 8 个 Epic 和 30 个任务。中英文 Roadmap 保持编号、优先级、依赖和验收标准一致。v1.2.2 保留公开 JSON 与退出码，测试身份契约及其迁移留待 v1.3 独立设计批准后实施。同行测试和外部 Helper 的归属缺陷在该任务完成前仍存在。
+
+已将 30 张任务卡和 8 张 Epic 卡同步到 [AI Test Auditor Roadmap](https://github.com/users/naodeng/projects/3)。跨版本 Epic 以 v1.3 作为收尾版本，正文标明涉及的任务。卡片 Status 均为 Todo，设计卡的 Roadmap status 为 Ready for design，其余为 Backlog。证据状态均为 Not started。已有卡片及其状态保留。
+
+本次只更新计划与文档，未实现规则或发布版本。验证使用临时干净副本，运行 `npm test`、lint、typecheck、format:check、build、benchmark 和普通 review。385 项测试通过，benchmark 通过，review benchmarks 预期退出 1。另检查双语任务编号、依赖存在性和无循环，运行 `git diff --check`。最终 Project 字段核对结果见本轮交付说明。
+
+## 2026-12-18 Roadmap 验收与依赖补充
+
+对照原始 Review，补充 v1.2.2 和 v1.3 的版本门槛、任务风险与人日估算、阶段安排、CLI 退出码矩阵及视觉验收要求。明确同行与 Helper 归属在 v1.2.2 的发布决策，默认要求完整契约通过，未修复时须取得明确例外或调整发布计划。v1.3 仍须完成归属修复。逐任务估算合计 28.5–45 人日，原阶段粗估为 31–48 人日，排期前复核差异。
+
+已更新 [AI Test Auditor Roadmap](https://github.com/users/naodeng/projects/3) 中原有的 30 张任务卡与 8 张 Epic 卡，逐张重新加载核对正文标记和版本、证据状态、风险及类型。未新增卡片或修改卡片状态。两种语言的任务编号、优先级、风险、估算和依赖一致，依赖无环且均通向 TASK-030。
+
+本轮只完善计划和文档，未实施规则或发布版本。使用临时副本运行测试、lint、类型、格式、构建和 Benchmark，385 项测试通过，Review 审计 benchmark 预期返回 1。验证使用 Node.js 26，未运行 Node.js 20 或远端 CI。
+
+## 2026-12-19 Roadmap 再审与执行路径修正
+
+再次对照原始方案、审计与报告实现，补充 TASK-031，专门处理 v1.2.2 的兼容归属修复。TASK-002 先验证 v1 是否能无损表达归属。无法表达时须记录反例并取得明确发布例外或调整计划，v1.3 仍须完成身份迁移。版本拆分现为 v1.2.2 的 10 项和 v1.3 的 21 项。
+
+修正评分口径，FTR 分母包含独立 Parser 诊断审计项。报告任务先建立覆盖归属、范围和评分的 HTML 原型，再完成视觉验收。补充输入别名、筛选排除、临时文件创建失败、基准多重集合比较、Node.js 20 CI 证据和双语 Skill 检查。逐任务暂估合计 29–47 人日，更新阶段粗估为 31.5–50 人日，排期前复核差异。
+
+双语计划的任务编号、版本、优先级、风险、估算、依赖和 Epic/阶段归属已自动核对。TASK-030 的依赖覆盖全部前置任务，且无循环。业务实现未修改。
+
+以相同路径和行号静态审计两份 Helper 函数体互换的源码，得到完全相同的 v1 tests、findings、summary，实际 UT002 归属分别为 a 和 b。该反例说明仅凭 v1 快照无法完整恢复归属。反例源码仅由静态分析器读取，未执行。另复现同行与 Helper 的 Decision/Gate 错误、API010 误报、非法规则组合被接受和报告覆盖输入。
+
+验证使用隔离副本，Node.js 26 下测试 23 个文件、385 项通过，lint、typecheck、format:check、build、benchmark 和 git diff --check 通过。普通 review benchmarks 预期退出 1。353 个本地 Markdown 链接无缺失，31 项任务的双语元数据、依赖无环、阶段与 Epic 归属通过检查。Node.js 20 和远端 CI 为 NOT_RUN。
+身份设计同时评审共享证据的归属、去重和评分影响。发布例外须记录场景、缓解、负责人和到期时间。本轮 Project 卡片修订尚未同步。

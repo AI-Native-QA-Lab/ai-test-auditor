@@ -2,7 +2,7 @@
 
 ## Project purpose
 
-`ai-test-auditor` is a deterministic static analyzer for test source. v1.0 is the current stable baseline for source-backed signs of ineffective JavaScript and TypeScript tests. Do not describe it as a test runner, an LLM reviewer, a mutation-testing tool, or evidence that an unflagged test is strong.
+`ai-test-auditor` is a deterministic static analyzer for test source. The v1.0 gate remains part of the v1.2.1 stable baseline for source-backed signs of ineffective JavaScript and TypeScript tests. Do not describe it as a test runner, an LLM reviewer, a mutation-testing tool, or evidence that an unflagged test is strong.
 
 ## Scope and boundaries
 

@@ -26,7 +26,7 @@ v1.2 静态目录包含 10 条 Unit、10 条 API、10 条 E2E 和 1 条 Parser �
 
 ## 后续迭代入口
 
-[迭代计划](./roadmap.md)是未来工作的唯一详细来源；GitHub Project 是其执行视图，不是第二份路线图。v1.2 承接未完成的静态平台工作并增强现有审计器；v1.5 及之后的工作（包括保留的[可选 AI 辅助设计](../superpowers/specs/2026-09-08-optional-ai-assist-design.md)）在实施前仍需独立批准。
+[迭代计划](./roadmap.md)是未来工作的唯一详细来源，GitHub Project 跟踪执行状态。v1.2.2 优先处理兼容的安全与正确性修复。v1.3 涵盖测试归属、分析性能和验证体系。v1.5 及之后的工作（包括保留的[可选 AI 辅助设计](../superpowers/specs/2026-09-08-optional-ai-assist-design.md)）在实施前仍需独立批准。
 
 ## 验证与维护
 

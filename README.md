@@ -82,7 +82,7 @@ The auditor never imports or executes reviewed source. It does not prove test st
 
 ## Next
 
-v1.2.1 is the current stable release. Roadmap items beyond the current release are not delivered features; see the [Roadmap](./docs/roadmap.md).
+v1.2.1 is the current stable release. Planned v1.2.2 correctness fixes and v1.3 static analysis improvements are not delivered. See the [Roadmap](./docs/roadmap.md).
 
 ## Contributing
 

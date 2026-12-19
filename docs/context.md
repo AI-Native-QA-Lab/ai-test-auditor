@@ -26,7 +26,7 @@ Public documents are bilingual: [Roadmap](./roadmap.md), [Development](./develop
 
 ## Future iteration entry point
 
-[Roadmap](./roadmap.md) is the single detailed source for future work; the GitHub Project is its execution view, not a second roadmap. v1.2 continues unfinished static-platform work and enhances the existing auditor. v1.5+ work, including the retained [optional AI assist design](./superpowers/specs/2026-09-08-optional-ai-assist-design.md), requires separate approval before implementation.
+[Roadmap](./roadmap.md) is the single detailed source for future work. The GitHub Project tracks its execution. v1.2.2 prioritizes compatible safety and correctness fixes. v1.3 covers test ownership, analysis performance, and validation. v1.5+ work, including the retained [optional AI assist design](./superpowers/specs/2026-09-08-optional-ai-assist-design.md), requires separate approval before implementation.
 
 ## Verification and maintenance
 

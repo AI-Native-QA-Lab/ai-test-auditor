@@ -41,7 +41,7 @@ Use fields `Work type` (`Epic`, `Design`, `Implementation`, `Documentation`, `Va
 
 The table is a current rule inventory, not a quality score or a promise of a fixed rule count. A new rule requires a reviewed design, focused RED/GREEN evidence, representative non-trigger cases, benchmark labels, rule catalog updates, and English/Chinese documentation in the same change.
 
-The v1.2 benchmark manifest is a version `1` source-only contract. The `ata benchmark` command, also exposed through `npm run benchmark`, compares exact finding/classification identities for 10 Unit, 10 API, and 10 E2E rules, including explicit non-triggers. Benchmark output is fixture conformance evidence only; it is not runtime quality, coverage, mutation, precision, recall, or release evidence.
+The v1.2 benchmark manifest is a version `1` source-only contract. The `ata benchmark` command, also exposed through `npm run benchmark`, compares exact finding/classification identities across 12 representative fixture groups drawn from the 10 Unit, 10 API, and 10 E2E rule inventory, including explicit non-triggers. Rule-by-rule completeness is planned in TASK-021. Benchmark output is fixture conformance evidence only; it is not runtime quality, coverage, mutation, precision, recall, or release evidence.
 
 ### v1.2 Project cards
 
@@ -56,6 +56,756 @@ The v1.2 benchmark manifest is a version `1` source-only contract. The `ata benc
 | `v1.2 / Reproducible validation`                | Validation              | Record RED/GREEN for material behavior changes and run the documented local gate plus the benchmark command. Report benchmark results as fixture conformance, not runtime quality, coverage, mutation score, precision, or recall unless a separate measurement design is approved. |
 
 **Exit criteria:** the public contract and catalog agree with implementation; each touched rule has observed RED/GREEN and negative coverage; benchmark cases are versioned and reproducible; reports/configuration explain static boundaries; public English and Chinese documents are synchronized; `0`/`1`/`2` semantics and the `FAKE`-only gate remain unchanged.
+
+## v1.2.2 and v1.3 improvement plan
+
+The review identified the following work for execution. v1.2.2 addresses compatible safety and correctness fixes. v1.3 covers test ownership and static analysis hardening. Record focused RED/GREEN for behavior changes and review evidence for design and documentation tasks.
+
+P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. All tasks below are planned. Dependencies refer to task IDs in this section.
+
+### Review findings and direction
+
+- [Snapshot validation](../src/core/decision.ts) currently associates findings by file and line. Same-line tests and shared helpers can break the decision and gate chain. TASK-002, TASK-031 and TASK-003 cover the contract, compatible correction and migration.
+- [Report writing](../src/cli.ts) can replace an input file. TASK-006 and TASK-007 protect inputs and isolate temporary writes.
+- [API010](../src/rules/api.ts) can mistake an ordinary object named `request` for an API client. Narrow the evidence before producing `FAKE`.
+- Rule outcomes can differ from the catalog, and snapshot validation currently accepts invalid combinations. TASK-012 and TASK-005 define and validate the legal outcomes.
+- Automatic selection does not infer the API domain. TASK-011 and TASK-019 review rule applicability and the impact of changing defaults before implementation.
+- Repeated parsing in [rule utilities](../src/rules/utils.ts) grows costly with many tests per file. Reuse the parsed file and bounded test facts after measuring the baseline.
+- FTR uses assessed audit items, including parser diagnostics, as its denominator. Trust Score counts findings. TASK-026 explains both in reports while preserving their formulas.
+- The current benchmark has 22 catalog IDs with positive expectations and 28 with explicit non-triggers, including the parser in the 31-ID inventory. Complete the corpus and verify test ownership and the full CLI chain.
+
+### Review baseline and evidence limits
+
+The supplied review used `main` at `25566e3`, version v1.2.1. The existing layers move from file scanning and selection through AST extraction, rule evaluation and classification to reports, decision and gate. Preserve the offline source analysis and module boundaries while fixing reproduced contract defects. See the [architecture document](./architecture.md).
+
+| Original review check | Result and scope                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local validation      | PASS · Node.js 26, 23 test files and 385 tests, lint, types, formatting, build and 12 benchmark groups. Review returned the expected 1 for fixtures containing FAKE. |
+| Defect reproductions  | FAIL · Same-line and external-helper ownership, invalid UT002 + STRONG validation, API010 ordinary-object false positives, and report overwriting input.             |
+| Other environments    | NOT_RUN · The original review did not independently run Node.js 20 or remote GitHub CI.                                                                              |
+
+These are the original review results. Subsequent tasks must record their own reproduction and validation evidence.
+
+The intended v1.3 flow keeps analysis source-only and preserves the explicit `FAKE`-only gate.
+
+```mermaid
+flowchart LR
+  Source[Source file] --> File[Parsed file context]
+  File --> Facts[Per-test static facts]
+  Facts --> Rules[Applicable rules]
+  Rules --> Findings[Findings with test identity]
+  Findings --> Summary[Classification and summary]
+  Summary --> Reports[Reports]
+  Summary --> Decision[Decision and gate]
+```
+
+v1.2.2 acceptance covers safe output, bounded API010 evidence and consistent rule and summary validation. v1.3 acceptance covers approved ownership migration, measured analysis reuse, discovery diagnostics and benchmark and CLI regression evidence. External adapters and scoring formula changes remain outside these versions.
+
+v1.2.2 preserves public JSON and exit semantics. TASK-031 corrects cases that are provably representable in v1. A reproduced pair of snapshots has identical v1 fields and different helper owners, so the full contract requires an approved exception or a revised v1.2.2 release plan. TASK-003 completes the v1.3 identity work. v1.3 identity and benchmark format changes require independent design approval and a migration policy. Automatic domain inference and baseline fingerprints remain design reviews until approved. Future adapters retain the v1.5+ approval boundary.
+
+### Work areas and epic acceptance
+
+| Epic                               | Milestone     | Priority / risk | Tasks                                                                                                      | External prerequisites                                                                                                                                                                                                                                                             |
+| ---------------------------------- | ------------- | --------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1 · Audit contract and gate       | v1.2.2 / v1.3 | P0 / High       | [001](#task-001), [002](#task-002), [003](#task-003), [004](#task-004), [005](#task-005), [031](#task-031) | [TASK-012](#task-012)                                                                                                                                                                                                                                                              |
+| E2 · CLI file safety               | v1.2.2        | P0 / High       | [006](#task-006), [007](#task-007), [008](#task-008)                                                       | None                                                                                                                                                                                                                                                                               |
+| E3 · Rule contracts and accuracy   | v1.2.2 / v1.3 | P0 / High       | [009](#task-009), [010](#task-010), [011](#task-011), [012](#task-012)                                     | None                                                                                                                                                                                                                                                                               |
+| E4 · AST reuse and performance     | v1.3          | P1 / Medium     | [013](#task-013), [014](#task-014), [015](#task-015), [016](#task-016), [017](#task-017)                   | None                                                                                                                                                                                                                                                                               |
+| E5 · Test discovery and scope      | v1.3          | P1 / Medium     | [018](#task-018), [019](#task-019), [020](#task-020)                                                       | [TASK-011](#task-011)                                                                                                                                                                                                                                                              |
+| E6 · Benchmark and CLI validation  | v1.3          | P1 / Medium     | [021](#task-021), [022](#task-022), [023](#task-023), [024](#task-024), [025](#task-025)                   | [TASK-001](#task-001), [TASK-003](#task-003), [TASK-005](#task-005), [TASK-009](#task-009), [TASK-010](#task-010), [TASK-012](#task-012)                                                                                                                                           |
+| E7 · Report and baseline usability | v1.3          | P1 / Medium     | [026](#task-026), [027](#task-027), [028](#task-028)                                                       | [TASK-003](#task-003), [TASK-004](#task-004), [TASK-020](#task-020)                                                                                                                                                                                                                |
+| E8 · Documentation and delivery    | v1.3          | P1 / Medium     | [029](#task-029), [030](#task-030)                                                                         | [TASK-008](#task-008), [TASK-011](#task-011), [TASK-016](#task-016), [TASK-017](#task-017), [TASK-019](#task-019), [TASK-020](#task-020), [TASK-023](#task-023), [TASK-024](#task-024), [TASK-025](#task-025), [TASK-026](#task-026), [TASK-027](#task-027), [TASK-028](#task-028) |
+
+- **E1** · Audit, decision and gate agree on ownership and valid summaries. Primary paths `src/core/audit.ts, src/core/decision.ts, src/core/gate.ts`.
+- **E2** · Input files survive collisions and failed writes. Primary paths `src/cli.ts, src/core/scanner.ts`.
+- **E3** · Legal outcomes and conservative evidence are documented and tested. Primary paths `src/rules/, docs/rules.md`.
+- **E4** · Measured reuse preserves findings and scope boundaries. Primary paths `src/core/extractor.ts, src/rules/ast-traversal.ts`.
+- **E5** · Supported registrations and scope limitations are explainable. Primary paths `src/core/extractor.ts, src/core/callback-resolution.ts`.
+- **E6** · Corpus and CLI contracts fail on mismatches and pass documented checks. Primary paths `benchmarks/, tests/, .github/workflows/`.
+- **E7** · Reports explain evidence and baseline decisions preserve compatibility. Primary paths `src/reporters.ts, src/core/baseline.ts`.
+- **E8** · Bilingual documentation and version gates agree with recorded evidence. Primary paths `docs/, README.md, test-quality-audit/`.
+
+Close an epic after recording acceptance evidence for all its tasks and the applicable milestone decision. Cross-version epics close in v1.3.
+
+### Dependencies and phase estimates
+
+The phases group work for planning. Task links below govern execution, and independent work can proceed in parallel.
+
+| Phase     | Workstream                                   | Tasks                                                                                                                                    | Rough person-days |
+| --------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------: |
+| 1         | Safety, API010 and gate contract             | [TASK-001](#task-001), [TASK-002](#task-002), [TASK-006](#task-006), [TASK-007](#task-007), [TASK-008](#task-008), [TASK-009](#task-009) |               5–7 |
+| 2         | Ownership, catalog, validation and summaries | [TASK-003](#task-003), [TASK-004](#task-004), [TASK-005](#task-005), [TASK-012](#task-012), [TASK-031](#task-031)                        |            5.5–10 |
+| 3         | AST reuse, performance and traversal         | [TASK-013](#task-013), [TASK-014](#task-014), [TASK-015](#task-015), [TASK-016](#task-016), [TASK-017](#task-017)                        |               6–9 |
+| 4         | Rule accuracy, discovery and scope           | [TASK-010](#task-010), [TASK-011](#task-011), [TASK-018](#task-018), [TASK-019](#task-019), [TASK-020](#task-020)                        |               5–8 |
+| 5         | Benchmark, CLI and CI                        | [TASK-021](#task-021), [TASK-022](#task-022), [TASK-023](#task-023), [TASK-024](#task-024), [TASK-025](#task-025)                        |               6–9 |
+| 6         | Reports, baseline review and documentation   | [TASK-026](#task-026), [TASK-027](#task-027), [TASK-028](#task-028), [TASK-029](#task-029), [TASK-030](#task-030)                        |               4–7 |
+| **Total** |                                              | 31                                                                                                                                       |       **31.5–50** |
+
+Individual task estimates sum to 29–47 person-days. Phase 2 adds the provisional 0.5–2 person-days for TASK-031 to the original rough range. The resulting phase total is 31.5–50. Reconcile the estimates before scheduling, especially if the compatible path is infeasible. A person-day means one person’s effective development time, including tests and necessary documentation. External approval, review and release waiting time is excluded.
+
+### Milestone entry and exit criteria
+
+**v1.2.2 — Correctness and reliability**
+
+- [ ] The release decision requires the TASK-001 reproductions and the TASK-002 identity decision.
+- [ ] Output collision protection and atomic writes pass. Inputs and existing reports survive failures.
+- [ ] API010 positive and negative cases pass, and catalog-backed snapshot validation rejects illegal combinations.
+- [ ] Preserve public JSON, score formulas, exit codes and FAKE-only blocking. Unambiguous cases pass the 0/1/2 contract.
+- [ ] TASK-031 verifies any compatible fixes. The reproduced v1 helper ambiguity requires an explicit release exception or a revised release plan. TASK-003 must pass the full contract in v1.3.
+- [ ] Run documented tests, lint, type checks, formatting, build and benchmark checks, and reconcile bilingual documentation.
+
+**v1.3 — Static analysis hardening**
+
+- [ ] Record the v1.2.2 gate decision. Obtain independent approval before implementing the identity and public-contract migration. Independent analysis work can proceed in parallel.
+- [ ] The full ownership and CLI exit matrix passes, including shared helpers, same-line tests, INVALID and malformed envelopes.
+- [ ] All 31 rules have legal outcome contracts, FAKE review is complete, and positive and negative benchmark cases run in CI.
+- [ ] File AST and test-fact reuse have measured evidence and unchanged outputs. Record time, memory and traversal counts.
+- [ ] Discovery limitations are explainable. Record automatic-domain and baseline decisions, preserving unapproved defaults and matching semantics.
+- [ ] Reports are traceable. Material HTML changes have a prototype and visual acceptance evidence for matching states. Bilingual documentation and Project evidence agree.
+
+v1.5 entry requires core task evidence or explicitly approved exceptions and independent Evidence Contract design approval. Each future adapter still requires its own design review.
+
+### Scope boundaries
+
+Keep analysis deterministic, offline and source-only. These versions do not execute reviewed tests, add runtime, mutation or LLM adapters, or change FTR and Trust Score formulas. Avoid worker pools, persistent caches and independent services without measurement. For behavior changes, observe focused RED then verify GREEN. Design and documentation tasks record review evidence.
+
+### v1.2.2 — Correctness and reliability
+
+<a name="task-001"></a>
+
+#### TASK-001 Review-to-gate regressions
+
+- Priority · P0 · E1
+- Type · Validation
+- Risk · High · Gate regressions may block or miss CI failures.
+- Estimate · 0.5–1 person-days
+- Dependencies · None
+
+**Implementation**
+
+- Run real source through review, envelope projection, decision and gate. Cover same-line tests, file-local shared helpers, named callbacks and nested suites.
+- Cover WEAK-only, FAKE, INVALID and unassessed inputs. Capture failing reproductions separately from the normal passing suite while the defect remains open.
+
+**Acceptance**
+
+- [ ] Record focused RED and the actual exit codes. Unambiguous WEAK, FAKE and INVALID gate inputs return 0, 1 and 2.
+- [ ] Track each unresolved ownership case in TASK-031 and TASK-003. Promote reproductions to ordinary regression tests when fixed.
+
+<a name="task-002"></a>
+
+#### TASK-002 Test identity contract
+
+- Priority · P0 · E1
+- Type · Design
+- Risk · High · A public identity change can break consumers.
+- Estimate · 1 person-day
+- Dependencies · [TASK-001](#task-001)
+
+**Implementation**
+
+- Separate registration, callback and evidence locations. Define deterministic identity for repeated names, nested suites and shared callbacks.
+- Distinguish a static parameterized registration site from runtime-expanded instances. Document stability limits across edits, file moves and repeated runs.
+- Decide how shared evidence maps to multiple owners, how findings are ordered and deduplicated, and how per-owner associations affect FTR and per-finding Trust Score. Compare old and proposed summaries without changing the formulas.
+- Verify the TASK-031 counterexample and compare v1 JSON and envelope migration options. Identify which ownership cases the v1 contract can represent without losing information.
+
+**Acceptance**
+
+- [ ] Review unique-owner and shared-evidence examples, score and count comparisons, and a versioned migration matrix. Public format changes require independent approval.
+- [ ] Record the compatible subset and the unrepresentable cases. The reproduced helper counterexample requires an explicit release exception or a revised plan for v1.2.2. TASK-003 remains required for v1.3.
+
+<a name="task-004"></a>
+
+#### TASK-004 Unify classification and summaries
+
+- Priority · P1 · E1
+- Type · Implementation
+- Risk · Medium · Formula drift can invalidate snapshot comparisons.
+- Estimate · 1 person-day
+- Dependencies · [TASK-001](#task-001)
+
+**Implementation**
+
+- Extract shared pure classification and summary calculations for audit and snapshot validation. Preserve classification precedence and public fields.
+- Count parser diagnostics as separate audit items, including multiple diagnostics in one file. Preserve the FTR and Trust Score formulas.
+
+**Acceptance**
+
+- [ ] Equal inputs produce equal summaries. Altered counts, ratios and scores are rejected.
+- [ ] Cover empty inputs, multiple findings per test, multiple parser diagnostics and mixed test/diagnostic summaries.
+
+<a name="task-005"></a>
+
+#### TASK-005 Validate static snapshots
+
+- Priority · P0 · E1
+- Type · Implementation
+- Risk · High · Invalid snapshots can bypass or falsely trigger gates.
+- Estimate · 1 person-day
+- Dependencies · [TASK-004](#task-004), [TASK-012](#task-012)
+
+**Implementation**
+
+- Validate rule IDs and legal classification, severity and confidence tuples using the catalog. Check parser constraints and associations supported by each snapshot version.
+- Keep decision and gate validation consistent. A structurally valid snapshot cannot prove its source or producer is authentic. Prefer same-job generated snapshots in CI.
+
+**Acceptance**
+
+- [ ] Unknown rules, UT002 with STRONG, UNASSESSED findings and illegal tuples exit 2. Valid multi-outcome rules and WEAK-only gates pass.
+- [ ] Reject invalid parser associations and unknown test IDs where the approved identity contract applies. Preserve FAKE-only blocking.
+
+<a name="task-006"></a>
+
+#### TASK-006 Protect input paths
+
+- Priority · P0 · E2
+- Type · Implementation
+- Risk · High · An output collision can overwrite user input.
+- Estimate · 0.5–1 person-days
+- Dependencies · None
+
+**Implementation**
+
+- Protect the explicit input and all discovered test files, including files excluded by configuration or changed-file selection. Protect explicitly supplied config, policy, baseline and evidence files.
+- Compare resolved paths and relevant filesystem aliases before writing. Include symlinked parent paths and existing file aliases in regression fixtures.
+
+**Acceptance**
+
+- [ ] Collisions exit 2 and preserve input bytes for direct, directory, filtered and aliased inputs. An unrelated existing report can still be replaced.
+
+<a name="task-007"></a>
+
+#### TASK-007 Isolate temporary writes
+
+- Priority · P0 · E2
+- Type · Implementation
+- Risk · High · Failed writes may damage existing files.
+- Estimate · 0.5 person-days
+- Dependencies · [TASK-006](#task-006)
+
+**Implementation**
+
+- Create an exclusive temporary file beside the target, write and rename it atomically. Clean up only files created by this operation.
+- Handle temporary-file creation failure without removing a pre-existing file. Preserve the target on write or rename failure.
+
+**Acceptance**
+
+- [ ] Simulated create, write and rename failures preserve the previous report and unrelated temporary files. Successful writes leave no owned residue.
+
+<a name="task-008"></a>
+
+#### TASK-008 Normalize input failures
+
+- Priority · P1 · E2
+- Type · Implementation
+- Risk · Medium · Input errors can obscure CLI failure causes.
+- Estimate · 0.5–1 person-days
+- Dependencies · [TASK-006](#task-006), [TASK-007](#task-007)
+
+**Implementation**
+
+- Handle expected read, scan, path and output failures at the CLI boundary. Include file reads after selection and retain existing typed errors for configuration, changed files, policy, baseline and evidence inputs. Unexpected exceptions propagate.
+- Exercise missing and unreadable inputs, invalid paths and failed report writes.
+
+**Acceptance**
+
+- [ ] Expected input and output failures exit 2 with actionable messages. Unexpected exceptions remain visible.
+
+<a name="task-009"></a>
+
+#### TASK-009 Narrow API010
+
+- Priority · P1 · E3
+- Type · Implementation
+- Risk · High · A false FAKE can block a valid CI run.
+- Estimate · 1–1.5 person-days
+- Dependencies · None
+
+**Implementation**
+
+- Require a statically supported request receiver and method. Check local shadowing and asynchronous propagation before reporting a swallowed request.
+- Cover await, return await, returned or unawaited promises, rethrows and empty catches. Bound messages to the observed source.
+
+**Acceptance**
+
+- [ ] Map.clear, shadowed receivers and rethrows never trigger API010 FAKE. A recognized awaited request with an empty catch still triggers.
+- [ ] Do not claim an unawaited rejection was caught. Use WEAK or omit when receiver or propagation evidence is uncertain.
+
+<a name="task-012"></a>
+
+#### TASK-012 Declare legal rule outcomes
+
+- Priority · P0 · E3
+- Type · Implementation
+- Risk · High · Inconsistent catalogs can admit invalid gate inputs.
+- Estimate · 1–1.5 person-days
+- Dependencies · None
+
+**Implementation**
+
+- Declare all legal classification, severity and confidence tuples per rule. Share the catalog contract across engine, policy, decision, benchmark and documentation checks.
+- Keep parser outcomes explicit and preserve the version 1 benchmark projection of rule ID and classification.
+
+**Acceptance**
+
+- [ ] All 31 IDs have tested outcomes, including both UT001 variants. Invalid tuples fail validation. English and Chinese catalog definitions match emitted findings.
+- [ ] Contract tests compare actual rule outputs with the catalog without changing existing public fields.
+
+<a name="task-031"></a>
+
+#### TASK-031 Resolve compatible ownership defects
+
+- Priority · P0 · E1
+- Type · Implementation
+- Risk · High · A false compatibility claim can leave the gate unreliable.
+- Estimate · 0.5–2 person-days
+- Dependencies · [TASK-001](#task-001), [TASK-002](#task-002), [TASK-004](#task-004), [TASK-005](#task-005)
+
+**Implementation**
+
+- Implement only ownership corrections proven safe under the existing v1 JSON and envelope semantics. Record the unrepresentable shared-helper case demonstrated below.
+- Run TASK-001 through the real projection, decision and gate. Obtain an explicit release exception for unresolved cases or replan. Keep strict validation.
+
+**Acceptance**
+
+- [ ] Each claimed compatible fix passes its focused 0/1/2 regression. The identical-snapshot counterexample is recorded and never treated as a successful full repair.
+- [ ] Unresolved cases have a recorded approved release exception or remain blocked. An exception records affected scenarios, mitigation, owner and expiry. TASK-003 owns the v1.3 identity migration and full regression.
+
+**v1 ownership counterexample**
+
+Use the same file path and keep both helper declarations on one line. In variant A, the code below associates UT002 with test a. In variant B, swap the two helper bodies. UT002 then belongs to test b. The v1 tests, findings and summary were identical in the local static reproduction.
+
+<!-- prettier-ignore -->
+```ts
+import { test, expect } from 'vitest';
+function bad() { expect(1).toBe(1); } function ok() { expect(2).toBe(3); }
+test('a', () => { bad(); }); test('b', () => { ok(); });
+```
+
+### v1.3 — Static analysis hardening
+
+<a name="task-003"></a>
+
+#### TASK-003 Implement test ownership
+
+- Priority · P0 · E1
+- Type · Implementation
+- Risk · High · Incorrect ownership can invalidate decisions and gates.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-001](#task-001), [TASK-002](#task-002), [TASK-031](#task-031)
+
+**Implementation**
+
+- After contract approval, assign deterministic IDs to static registrations and carry them into non-parser findings and decision indexes. Emit one association per owning test for a shared helper, retaining its real source location.
+- Update public types, JSON and envelope projection, the reference workflows and versioned readers according to the approved migration. Do not silently reinterpret v1 or claim runtime parameterized instances.
+
+**Acceptance**
+
+- [ ] TASK-001 ownership cases pass through review, decision and gate. Shared-helper evidence stays with the correct owners without cross-association.
+- [ ] Reject missing or duplicate test-record IDs, unknown finding owners and invalid parser associations. Multiple findings may reference one test. Verify the approved v1 compatibility or rejection policy.
+
+<a name="task-010"></a>
+
+#### TASK-010 Review all FAKE rules
+
+- Priority · P1 · E3
+- Type · Validation
+- Risk · Medium · Broad predicates can produce false blocking findings.
+- Estimate · 2–3 person-days
+- Dependencies · [TASK-009](#task-009)
+
+**Implementation**
+
+- Review every FAKE outcome for necessary evidence, reachability and negative controls. Record rule-specific decisions.
+- Include UT001 implicit/helper/conditional calls, UT002 literals and negation, UT003 side effects and identity, UT008 catch/finally reachability, UT012 chained/returned expect, UT013 assertion counts, API010 requests, E2E001 custom assertions, E2E006 catch context and E2E008 promises.
+
+**Acceptance**
+
+- [ ] Each FAKE outcome has representative positive and negative regression evidence. Uncertain patterns yield WEAK or no finding. Document changed behavior.
+
+<a name="task-011"></a>
+
+#### TASK-011 Design rule applicability
+
+- Priority · P1 · E3
+- Type · Design
+- Risk · Medium · Default changes can alter existing findings.
+- Estimate · 1 person-day
+- Dependencies · [TASK-010](#task-010)
+
+**Implementation**
+
+- Map all 31 catalog IDs to framework and domain, distinguishing common and domain-specific rules and parser diagnostics. Evaluate no-assertion detection in API and E2E modes.
+- Review overlap, duplicate findings, explicit --type overrides and compatibility impact before changing defaults.
+
+**Acceptance**
+
+- [ ] Review the complete applicability matrix and examples of changed results. Obtain design approval before changing shared execution or defaults.
+- [ ] Record a deferral or track any approved behavior change with implementation, migration and regression criteria.
+
+<a name="task-013"></a>
+
+#### TASK-013 Measure analysis performance
+
+- Priority · P1 · E4
+- Type · Validation
+- Risk · Medium · An unreliable baseline can misdirect optimization.
+- Estimate · 0.5–1 person-days
+- Dependencies · None
+
+**Implementation**
+
+- Build reproducible single-file, multi-file, helper-chain and complex-matcher workloads. Record environment, source size, repetitions, elapsed time and peak memory.
+- Count AST creations and principal traversals. Establish baseline before choosing a performance threshold.
+
+**Acceptance**
+
+- [ ] Publish commands and measurements for 100, 200, 400 and 1,000 callbacks and multi-file memory. Machine-dependent timings remain informational.
+
+<a name="task-014"></a>
+
+#### TASK-014 Reuse parsed source files
+
+- Priority · P1 · E4
+- Type · Implementation
+- Risk · Medium · AST sharing can change extraction or memory retention.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-013](#task-013)
+
+**Implementation**
+
+- Pass the parsed TypeScript SourceFile through the internal analysis context for extraction and rule evaluation. Keep AST objects out of serialized reports.
+- Measure AST lifetime and release references after each file where practical.
+
+**Acceptance**
+
+- [ ] Instrument the standard audit to verify one main AST parse per file. Compare findings, JSON and memory against TASK-013.
+
+<a name="task-015"></a>
+
+#### TASK-015 Reuse test analysis facts
+
+- Priority · P1 · E4
+- Type · Implementation
+- Risk · Medium · Cached facts can leak across callback scopes.
+- Estimate · 2–3 person-days
+- Dependencies · [TASK-014](#task-014)
+
+**Implementation**
+
+- Reuse bounded per-test assertion, matcher, native assertion and reachable-call facts. Preserve callback and lexical scope boundaries.
+- Limit cached facts to the current analysis lifetime.
+
+**Acceptance**
+
+- [ ] Corpus outputs remain equal. Instrument principal traversals and record changes in time and memory against the baseline.
+
+<a name="task-016"></a>
+
+#### TASK-016 Separate traversal responsibilities
+
+- Priority · P1 · E4
+- Type · Implementation
+- Risk · Medium · Traversal changes can alter reachability evidence.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-015](#task-015)
+
+**Implementation**
+
+- Review shared reachability and scope handling in the existing traversal layer. Keep rule-specific predicates in rule modules.
+- Cover helpers, shadowing, opaque callbacks and promise propagation before moving code.
+
+**Acceptance**
+
+- [ ] Focused regressions pass with unchanged findings. Record responsibility boundaries and avoid unused extension points.
+
+<a name="task-017"></a>
+
+#### TASK-017 Optimize changed-file selection
+
+- Priority · P2 · E4
+- Type · Implementation
+- Risk · Low · Selection changes need compatibility checks.
+- Estimate · 0.5–1 person-days
+- Dependencies · [TASK-013](#task-013)
+
+**Implementation**
+
+- Use a Set for changed-file membership. Measure selecting before scanning and preserve repository-relative paths and ignored-directory behavior.
+- Compare staged, unstaged, untracked, renamed and deleted files, subdirectory inputs and configuration filters.
+
+**Acceptance**
+
+- [ ] Selection tests preserve the existing behavior for each case. Adopt scan reordering only with measured benefit.
+
+<a name="task-018"></a>
+
+#### TASK-018 Support anonymous Node tests
+
+- Priority · P1 · E5
+- Type · Implementation
+- Risk · Medium · Registration parsing can miss or duplicate tests.
+- Estimate · 1 person-day
+- Dependencies · None
+
+**Implementation**
+
+- Support node:test callback-only and options forms, named callbacks, test/it aliases and empty-name registrations. Define deterministic display names and source locations.
+- Include unsupported wrappers and unresolved callbacks as negative cases.
+
+**Acceptance**
+
+- [ ] Supported registrations are extracted exactly once with stable names and locations, including an empty explicit name. Unknown wrappers are not inferred as tests.
+
+<a name="task-019"></a>
+
+#### TASK-019 Review automatic domain detection
+
+- Priority · P1 · E5
+- Type · Design
+- Risk · Medium · Automatic defaults can change existing findings.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-011](#task-011), [TASK-018](#task-018)
+
+**Implementation**
+
+- Document current auto behavior and distinguish framework from domain. Evaluate request bindings, response use, Playwright API usage and mixed files.
+- Specify explicit --type precedence and unknown handling. Prepare compatibility examples for design review.
+
+**Acceptance**
+
+- [ ] Record an approved decision or explicit deferral with positive and ambiguous examples and expected finding changes. Insufficient evidence remains unknown in the proposed inference.
+- [ ] Document current behavior in public docs. Track any approved default change as implementation work with regression and migration criteria before claiming it is delivered.
+
+<a name="task-020"></a>
+
+#### TASK-020 Report extraction scope
+
+- Priority · P1 · E5
+- Type · Implementation
+- Risk · Medium · Scope counts can mislead if their units differ.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-018](#task-018)
+
+**Implementation**
+
+- Track discovered supported files, selected files, parse attempts, candidate registrations, extracted callbacks, recognizable unsupported registrations and parser diagnostics. Define each count and its scope.
+- Explain empty directories, no matches and zero extracted tests in text output. Review JSON additions under the compatibility policy. TASK-027 covers HTML presentation.
+
+**Acceptance**
+
+- [ ] Distinguish the three empty-result causes and filtered files. Scope notes do not create FAKE or change exit semantics. Existing parser INVALID behavior remains unchanged.
+- [ ] Verify count relationships for multiple diagnostics per file and compatibility with existing JSON consumers.
+
+<a name="task-021"></a>
+
+#### TASK-021 Complete benchmark rule cases
+
+- Priority · P1 · E6
+- Type · Validation
+- Risk · Medium · Incorrect labels can conceal rule regressions.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-012](#task-012)
+
+**Implementation**
+
+- Add missing positive IDs UT001, UT004, UT008, API001, E2E001–E2E004 and PARSER001. Add missing non-trigger coverage for E2E008, E2E009 and PARSER001.
+- Include separate FAKE and WEAK cases for multi-outcome rules, an independent parser error fixture, source provenance and expected results.
+
+**Acceptance**
+
+- [ ] Every one of the 31 catalog IDs has positive and negative evidence. Report conformance as fixture conformance only.
+
+<a name="task-022"></a>
+
+#### TASK-022 Verify benchmark ownership
+
+- Priority · P1 · E6
+- Type · Implementation
+- Risk · Medium · Manifest changes can break existing fixtures.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-003](#task-003), [TASK-021](#task-021)
+
+**Implementation**
+
+- Extend the manifest with versioned test ownership and optional evidence location. Compare exact finding identities as multisets, preserving distinct owners of shared evidence.
+- Detect duplicates, omissions and unexpected findings. Define version 1 handling and migration after TASK-002 and TASK-003 approval.
+
+**Acceptance**
+
+- [ ] Assigning a finding to the wrong test fails even when aggregate IDs match. Duplicate, missing and unexpected findings fail; v1 follows the documented migration policy.
+- [ ] Cover multiple findings from one rule and shared-helper locations without treating distinct owners as accidental duplicates.
+
+<a name="task-023"></a>
+
+#### TASK-023 Build regression corpus
+
+- Priority · P1 · E6
+- Type · Validation
+- Risk · Medium · Unrepresentative fixtures can conceal regressions.
+- Estimate · 2–3 person-days
+- Dependencies · [TASK-010](#task-010), [TASK-021](#task-021)
+
+**Implementation**
+
+- Add source-only Jest, Vitest, Node assert, API and Playwright cases for page objects, locators, helpers, fixtures, shared assertions, parameterization, conditional assertions and promise chains.
+- Add independent regressions for confirmed defects. Organize rule cases, false positives, false negatives and compatibility fixtures with provenance.
+
+**Acceptance**
+
+- [ ] Each case records provenance, expected findings and exclusions. The audit reads source only and never imports or executes fixtures.
+
+<a name="task-024"></a>
+
+#### TASK-024 Run full benchmark in CI
+
+- Priority · P1 · E6
+- Type · Validation
+- Risk · Medium · CI changes can hide or introduce failures.
+- Estimate · 0.5 person-days
+- Dependencies · [TASK-021](#task-021), [TASK-022](#task-022), [TASK-023](#task-023)
+
+**Implementation**
+
+- Run npm run benchmark in the documented CI validation path. Retain the ordinary review exit-code check and document the same local command.
+- Exercise incorrect expected IDs, missing findings, unexpected findings and non-trigger violations. Retain the workflow Node.js 20 baseline.
+
+**Acceptance**
+
+- [ ] Each mismatch fails the benchmark and CI. The normal benchmark passes and review benchmarks returns the documented 1.
+- [ ] Record the Node.js 20 CI result when run. Mark remote CI NOT_RUN until actual evidence is available.
+
+<a name="task-025"></a>
+
+#### TASK-025 Verify the CLI workflow
+
+- Priority · P1 · E6
+- Type · Validation
+- Risk · Medium · Exit code regressions can affect automation.
+- Estimate · 1–1.5 person-days
+- Dependencies · [TASK-001](#task-001), [TASK-003](#task-003), [TASK-005](#task-005), [TASK-009](#task-009)
+
+**Implementation**
+
+- Exercise real source through CLI review, JSON and envelope projection, decision and gate. Include external helpers and same-line tests.
+- Verify commands independently when the reference workflow stops early. Distinguish malformed envelopes from valid INVALID snapshots and cover both advisory and gate reference projections.
+
+**Acceptance**
+
+- [ ] Verify every row of the exit matrix below, including FAKE-only blocking and invalid gate input returning 2. Ownership cases require TASK-003.
+- [ ] Verify the advisory workflow remains non-blocking for FAKE and the opt-in gate blocks it.
+
+**Command exit-code acceptance matrix**
+
+| Scenario                   | Review | Decision | Gate |
+| -------------------------- | -----: | -------: | ---: |
+| Unassessed / no finding    |      0 |        0 |    0 |
+| WEAK only                  |      0 |        0 |    0 |
+| FAKE                       |      1 |        0 |    1 |
+| Valid INVALID snapshot     |      2 |        0 |    2 |
+| Malformed envelope         |      — |        2 |    2 |
+| External helper FAKE       |      1 |        0 |    1 |
+| Same-line tests, WEAK only |      0 |        0 |    0 |
+
+Decision may return 0 for a valid INVALID snapshot. The reference workflow may stop when Review returns 2. Verify ownership scenarios after TASK-003.
+
+<a name="task-026"></a>
+
+#### TASK-026 Explain score denominators
+
+- Priority · P1 · E7
+- Type · Implementation
+- Risk · Medium · Ambiguous scores can overstate static evidence.
+- Estimate · 0.5–1 person-days
+- Dependencies · [TASK-004](#task-004), [TASK-027](#task-027)
+
+**Implementation**
+
+- Show FAKE, WEAK, INVALID and UNASSESSED counts and actual audit scope before scores in text and HTML. Use the TASK-027 visual baseline for HTML.
+- Explain FTR as FAKE / (FAKE + WEAK + INVALID) × 100, including separate parser diagnostic audit items. Explain Trust Score deductions per finding and the difference from extracted callback count.
+- Preserve formulas, JSON and existing exit behavior.
+
+**Acceptance**
+
+- [ ] Both languages explain zero assessed, all-unassessed, parser-only and multiple-findings-per-test cases. Scores remain heuristic and do not establish test strength.
+- [ ] HTML matches the approved prototype for the same data, state and viewport.
+
+<a name="task-027"></a>
+
+#### TASK-027 Show finding ownership
+
+- Priority · P1 · E7
+- Type · Implementation
+- Risk · Medium · Incorrect links or visual changes can impair tracing.
+- Estimate · 1–2 person-days
+- Dependencies · [TASK-003](#task-003), [TASK-004](#task-004), [TASK-020](#task-020)
+
+**Implementation**
+
+- Before material HTML changes, prepare a viewable prototype and visual acceptance baseline covering finding ownership, scope diagnostics and the TASK-026 score summary.
+- Show the approved test identity, real evidence location and helper origin where applicable. Integrate scope diagnostics in HTML and preserve escaping and bilingual labels.
+- Compare prototype and implementation using the same page, state, data, zoom and viewport.
+
+**Acceptance**
+
+- [ ] A reviewer can navigate from a finding to its test and evidence. Retain visual evidence for layout, spacing, typography, color, interaction and overflow.
+- [ ] The approved prototype specifies TASK-026 score-summary states and viewports. TASK-026 verifies the implemented score summary.
+
+<a name="task-028"></a>
+
+#### TASK-028 Review baseline stability
+
+- Priority · P2 · E7
+- Type · Design
+- Risk · Medium · Identity changes can invalidate saved baselines.
+- Estimate · 1 person-day
+- Dependencies · [TASK-003](#task-003)
+
+**Implementation**
+
+- Evaluate current baseline identity using ruleId, filePath, line, classification and severity. Test inserted lines, file moves and duplicate findings.
+- Compare versioned fingerprint options and migration costs after test identity is available.
+
+**Acceptance**
+
+- [ ] Record examples, trade-offs and a decision. Existing matching stays unchanged until a separate design and migration are approved.
+
+<a name="task-029"></a>
+
+#### TASK-029 Reconcile public documentation
+
+- Priority · P1 · E8
+- Type · Documentation
+- Risk · Medium · Documentation drift can misstate public behavior.
+- Estimate · 1–1.5 person-days
+- Dependencies · [TASK-011](#task-011), [TASK-016](#task-016), [TASK-020](#task-020), [TASK-025](#task-025), [TASK-026](#task-026), [TASK-027](#task-027), [TASK-028](#task-028)
+
+**Implementation**
+
+- Reconcile AGENTS, both READMEs, architecture, requirements, rules, context, Roadmap and bilingual Skill assets with delivered behavior.
+- Check stable version, actual file selection order, HTML and auto behavior, API scope, rule outcomes, CLI examples and migration notes. Include SKILL.md, SKILL_ZH.md, prompts, examples and evals. Record process evidence in Chinese history.
+
+**Acceptance**
+
+- [ ] Bilingual structure, facts, links, command examples and rule counts agree with implementation. Keep detailed future planning in the Roadmap and record known limits.
+
+<a name="task-030"></a>
+
+#### TASK-030 Close version acceptance
+
+- Priority · P1 · E8
+- Type · Documentation
+- Risk · Medium · Incomplete evidence can overstate release readiness.
+- Estimate · 0.5–1 person-days
+- Dependencies · [TASK-008](#task-008), [TASK-017](#task-017), [TASK-019](#task-019), [TASK-023](#task-023), [TASK-024](#task-024), [TASK-029](#task-029)
+
+**Implementation**
+
+- Review both milestones against task evidence, dependencies, release gates and non-goals. Reconcile the bilingual Roadmap with Project cards.
+- Preserve v1.5 Evidence Contract and later semantic, mutation, requirement and Change-to-Test proposals with independent design gates.
+
+**Acceptance**
+
+- [ ] Every task has evidence or a specifically approved applicable exception. The v1.3 ownership and CLI contracts must pass fully. Record the version decision and remaining limits.
 
 ## v1.5 — Evidence Contract
 
