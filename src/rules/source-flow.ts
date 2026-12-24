@@ -112,6 +112,19 @@ function booleanLiteral(expression: ts.Expression): boolean | undefined {
 }
 
 export function isExcludedBranch(parent: ts.Node, child: ts.Node): boolean {
+  // 常量 false 循环不进入循环体或更新表达式；初始化和条件仍会执行。
+  if (ts.isWhileStatement(parent)) {
+    return (
+      child === parent.statement && booleanLiteral(parent.expression) === false
+    );
+  }
+  if (ts.isForStatement(parent)) {
+    return (
+      parent.condition !== undefined &&
+      booleanLiteral(parent.condition) === false &&
+      (child === parent.statement || child === parent.incrementor)
+    );
+  }
   if (ts.isIfStatement(parent)) {
     const condition = booleanLiteral(parent.expression);
     return (

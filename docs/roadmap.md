@@ -332,6 +332,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 - [x] Map.clear, shadowed receivers and rethrows never trigger API010 FAKE. A recognized awaited request with an empty catch still triggers.
 - [x] Do not claim an unawaited rejection was caught. Use WEAK or omit when receiver or propagation evidence is uncertain.
+- [x] Exclude literal-false `while` bodies and `for` bodies/incrementors; retain reachable `for` initializers and the first `do...while` iteration. Five [loop regressions](../tests/core/api010.test.ts) cover these boundaries; the full local suite passes 582 tests and the benchmark passes 43/43.
 
 <a name="task-012"></a>
 
