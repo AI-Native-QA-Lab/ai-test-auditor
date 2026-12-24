@@ -422,3 +422,9 @@ TDD：先在 `tests/core/cli-chain.test.ts` 增加两个同一行测试共享 FA
 完整本地验证：`npm test` 通过 52 个文件、577 项；`npm run lint`、`npm run typecheck`、`npm run format:check`、`npm run build` 和 `git diff --check` 通过。`npm run benchmark` 通过 43/43。构建后 `node dist/cli.js review benchmarks --format json` 按预期返回 `1`，汇总 76 个测试、25 FAKE、29 WEAK、22 UNASSESSED、0 INVALID；默认 v1 JSON 的 `scope` 为 null。
 
 边界：相同 v1 tests、findings 和 summary 仍不能证明 Helper 调用图所有权；新的校验会拒绝歧义快照而不猜测 owner。TASK-031 发布决策仍待批准，v1.2.2 与 TASK-030 继续阻塞。
+
+## 2026-12-24 Roadmap、PR 与 Project 证据同步
+
+复核发现双语 Roadmap 摘要仍引用较早的 CI run 68，并称测试归属和 CLI 链路待验证，与 TASK-031 已完成的唯一匹配修复不一致。现已同步英文与中文摘要：记录 v1 Decision/Gate 对零个或多个文件/行范围匹配的拒绝行为、保留 v1 JSON 结构、opt-in v2 ownership 链路证据及共享 Helper 发布限制。
+
+PR #19 描述已更新至提交 `17b43c70feff6cee6b906ea7331485b920ab5d8c`，包含本地 577 项测试及 lint、typecheck、format、build、benchmark 43/43 证据。Node.js 20 的 GitHub Actions CI run 70、Audit Reference run 12、Audit Gate Reference run 11 均通过。GitHub Project 的 TASK-031 与 TASK-030 卡片已追加中英文实现/验证说明，字段保持 `In Progress / Blocked / Blocked`；TASK-031 发布决策仍未批准，TASK-030 继续阻塞。PR 保持 open 且 unmerged，没有发布或合并操作。

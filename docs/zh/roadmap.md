@@ -65,7 +65,7 @@ v1.2.2 保留公开 Review JSON 字段结构和已文档化的退出码含义。
 
 P0 涵盖正确性、数据安全和门禁可靠性。P1 涵盖核心分析与验证改进。P2 涵盖需测量收益的优化和后续设计。依赖使用本节的任务编号。
 
-本地实现已覆盖 TASK-001 至 TASK-029 中的实现与验证工作。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。TASK-024 的 Node.js 20 GitHub Actions 已在 [PR #19](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064) 通过。TASK-031 和 TASK-030 仍因 v1 发布例外未批准而阻塞。改动处于开放 PR 中，尚未发布。
+本地实现和验证已覆盖 TASK-001 至 TASK-029。TASK-031 的兼容 v1 Decision/Gate 修复也已完成：非 Parser Finding 必须按源码文件和行范围唯一匹配一个测试；匹配有歧义时返回退出码 `2`，且不改变 v1 Review JSON 结构。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。PR #19 的 head `17b43c7` 已在 Node.js 20 上通过 [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437)、[Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) 和 [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438)。v1 无法表达的共享 Helper 发布例外仍未获批，因此 TASK-031 和依赖它的 TASK-030 继续阻塞。改动处于开放 PR 中，尚未发布。
 
 ### 审查发现与优化方向
 
@@ -76,7 +76,7 @@ P0 涵盖正确性、数据安全和门禁可靠性。P1 涵盖核心分析与�
 - 自动选择目前不会推断 API 领域。TASK-011、TASK-019 已复核规则适用性并延期自动推断。
 - [规则工具](../../src/rules/utils.ts)重复解析文件，测试较多时开销增长。先测量基线，再复用文件 AST 和有边界的测试事实。
 - FTR 以已评估审计项为分母，包含 Parser 诊断。Trust Score 按 Finding 扣分。TASK-026 在保留公式的同时解释两种口径。
-- Benchmark 的 31 个目录 ID 均有正向和不可触发样例证据。测试归属和 CLI 完整链路仍需验证。
+- Benchmark 的 31 个目录 ID 均有正向和不可触发样例证据。opt-in v2 归属已通过 Review 到 Decision/Gate 链路。v1 中按文件和行范围匹配不到或匹配多个测试的 Finding 会被拒绝；相同快照的共享 Helper 场景仍无法表达，发布决策保持开放。
 
 ### 审查基线与证据边界
 

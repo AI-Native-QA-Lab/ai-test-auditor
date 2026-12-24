@@ -63,7 +63,7 @@ The review identified the following work for execution. v1.2.2 addresses compati
 
 P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. Dependencies refer to task IDs in this section.
 
-Local implementation and validation cover the work in TASK-001 through TASK-029. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. TASK-024's Node.js 20 GitHub Actions run passed on [PR #19](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064). TASK-031 and TASK-030 remain blocked by the unapproved v1 release exception. The changes are in an open PR and are not released.
+Local implementation and validation cover TASK-001 through TASK-029. TASK-031's compatible v1 Decision/Gate fix is also implemented: non-Parser findings must match exactly one test by source file and line range, and ambiguous matches return exit code `2` without changing the v1 Review JSON shape. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. PR #19 head `17b43c7` passed [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437), [Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) and [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438) on Node.js 20. TASK-031's unrepresentable v1 shared-helper release exception remains unapproved, so TASK-031 and dependent TASK-030 remain blocked. The changes are in an open PR and are not released.
 
 ### Review findings and direction
 
@@ -74,7 +74,7 @@ Local implementation and validation cover the work in TASK-001 through TASK-029.
 - Automatic selection does not infer the API domain. TASK-011 and TASK-019 document applicability and defer automatic inference pending stronger evidence and an approved design.
 - Repeated parsing in [rule utilities](../src/rules/utils.ts) grows costly with many tests per file. Reuse the parsed file and bounded test facts after measuring the baseline.
 - FTR uses assessed audit items, including parser diagnostics, as its denominator. Trust Score counts findings. TASK-026 explains both in reports while preserving their formulas.
-- The benchmark now has positive and negative fixture evidence for all 31 catalog IDs. Test ownership and the full CLI chain still need verification.
+- The benchmark has positive and negative fixture evidence for all 31 catalog IDs. Opt-in v2 ownership passes the review-to-decision/gate chain. For v1, missing or multiple file/line matches are rejected; the identical-snapshot shared-helper case remains unrepresentable and keeps the release decision open.
 
 ### Review baseline and evidence limits
 
