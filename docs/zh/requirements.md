@@ -22,7 +22,7 @@ AI 辅助开发可能产生能编译、能运行、甚至提高覆盖率，却�
 ## 范围内
 
 - Node.js 20+ CLI：`ata review [path] --type unit|api|e2e|auto --format text|json [--changed-since <local-ref>] [--policy <path>] [--baseline <path>]`。
-- `ata decision <envelope.json>` 将严格的本地 version `1` 或 `2` 静态快照转换为建议性 JSON 结果。它拒绝未知字段和 semantic/mutation 附件；有效决策返回 `0`，且不是 CI 门禁。
+- `ata decision <envelope.json>` 将严格的本地 version `1` 或 `2` 静态快照转换为建议性 JSON 结果。v1 的每条非 Parser finding 必须按文件和源码行范围唯一匹配一条测试记录；没有匹配或匹配多条均视为无效输入，返回 `2`。它还拒绝未知字段和 semantic/mutation 附件；有效决策返回 `0`，且不是 CI 门禁。
 - Decision 和 gate 校验每项 finding 的 rule ID、分类、严重性和置信度是否与目录中的结果组合一致。非法组合返回 `2`。快照不能证明源码或生成方的真实性。
 - Review 防止报告输出覆盖输入、发现的测试文件（包括被排除的文件）以及显式传入的配置、策略、基线和证据文件。路径冲突或报告写入失败返回 `2`。
 - `ata gate <policy.json> <audit.json>` 是显式 opt-in、仅 FAKE 的静态门禁。它只阻断 `FAKE`、不执行被审计源码，并以 `0`、`1`、`2` 表示通过、阻断或无效输入。

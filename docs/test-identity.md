@@ -8,7 +8,7 @@
 
 Version 1 records the callback start line and source and places findings at the evidence line. Two callbacks can start on the same line. A named callback or helper can be outside the registration location. The snapshot omits the call graph, so it cannot always recover the owner. The [TASK-031 counterexample](./roadmap.md#task-031) swaps two helper bodies at the same line: the v1 tests, findings and summary are identical, while the owner of UT002 changes from `a` to `b`.
 
-Callbacks with findings inside their nonoverlapping line ranges can be represented by v1. Same-line callbacks and evidence outside those ranges cannot in general be represented. A structurally valid v1 snapshot cannot establish provenance.
+Callbacks with findings inside their nonoverlapping line ranges can be represented by v1. Same-line callbacks and evidence outside those ranges cannot in general be represented. The v1 Decision/Gate validator accepts a non-parser finding only when its file and line match exactly one test record's source range. Zero or multiple matches are invalid and return exit code `2`; the validator does not guess an owner. A v1 snapshot still cannot establish call-graph provenance.
 
 ## Identity and associations
 
@@ -34,12 +34,12 @@ These are isolated examples without other findings or parser diagnostics. The sc
 
 Adding fields to v1 envelopes would fail their strict readers. Inferring ownership from v1 locations loses information in the counterexample. The approved migration uses an explicit v2 projection with v1 remaining the default. Consumers opt in after updating their readers.
 
-| Consumer                              | Proposed behavior                                                                                                                                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Existing review JSON and v1 envelopes | Keep their shape and strict validation. Do not infer owners or accept an ambiguous snapshot by guessing.                                         |
-| Opt-in v2 review and envelope         | Add an explicit version selection and identity root. Include IDs and associations. Reject missing or duplicate IDs and invalid owner references. |
-| Decision and gate                     | Read the declared envelope version. Validate v2 associations directly. Keep v1 behavior and FAKE-only gate semantics. Invalid input exits 2.     |
-| Reference workflows                   | The local reference workflows use v2 with projection and reader regression tests. Existing consumers may continue using v1.                      |
-| v1.2.2 release                        | Record the unresolved cases. Require an explicit exception with owner, mitigation and expiry, or revise the release plan.                        |
+| Consumer                              | Proposed behavior                                                                                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Existing review JSON and v1 envelopes | Keep their shape and strict validation. Do not infer owners or accept an ambiguous snapshot by guessing.                                                                                                                                   |
+| Opt-in v2 review and envelope         | Add an explicit version selection and identity root. Include IDs and associations. Reject missing or duplicate IDs and invalid owner references.                                                                                           |
+| Decision and gate                     | Read the declared envelope version. Validate v2 associations directly. For v1, require exactly one test line-range match per non-parser finding and reject zero or multiple matches. Keep FAKE-only gate semantics. Invalid input exits 2. |
+| Reference workflows                   | The local reference workflows use v2 with projection and reader regression tests. Existing consumers may continue using v1.                                                                                                                |
+| v1.2.2 release                        | Record the unresolved cases. Require an explicit exception with owner, mitigation and expiry, or revise the release plan.                                                                                                                  |
 
-Approval covered field names, root and path rules, version selection and scoring examples. TASK-031 still tracks ambiguous same-line and out-of-range v1 evidence.
+Approval covered field names, root and path rules, version selection and scoring examples. TASK-031 records the v1 same-line and out-of-range cases that now fail closed, and tracks the release decision for their compatibility impact.

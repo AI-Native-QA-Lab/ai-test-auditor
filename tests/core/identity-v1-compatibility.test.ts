@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { auditPath } from '../../src/core/audit';
-import { parseDecisionEnvelope } from '../../src/core/decision';
+import { DecisionError, parseDecisionEnvelope } from '../../src/core/decision';
 import { createGateResult } from '../../src/core/gate';
 
 const policy = {
@@ -50,13 +50,11 @@ it.each([
   },
 );
 
-it('records that same-line v1 acceptance cannot establish helper ownership', async () => {
+it('rejects same-line v1 helper evidence that matches multiple test records', async () => {
   const envelope = await snapshot(
     "function check() { expect(1).toBe(1); } test('a', () => check()); test('b', () => check());",
   );
-  expect(createGateResult(policy, parseDecisionEnvelope(envelope)).status).toBe(
-    'blocked',
-  );
+  expect(() => parseDecisionEnvelope(envelope)).toThrow(DecisionError);
 });
 
 it('cannot distinguish swapped helper owners in identical v1 snapshots', async () => {

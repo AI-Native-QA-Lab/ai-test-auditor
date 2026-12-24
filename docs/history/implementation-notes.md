@@ -412,3 +412,13 @@ Benchmark ownership 与报告摘要先运行 `npm exec -- vitest run tests/repor
 PR 的 GitHub Actions run 66 在 Node.js 20 下通过：`npm ci`、测试、lint、typecheck、format check、build、43 组 benchmark 与普通 benchmark review 退出码检查均通过。独立 Audit Reference 与 Audit Gate Reference workflow 也通过。[CI run](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064) 为 TASK-024 提供远端证据。TASK-030 和 TASK-031 仍等待 v1.2.2 发布门槛与例外决策，不作发布或合并处理。
 
 TASK-031 的可表达 v1 路径、保守拒绝行为与相同快照反例已有[聚焦回归](../../tests/core/identity-v1-compatibility.test.ts)，完整 0/1/2 CLI 链路由[回归矩阵](../../tests/core/cli-chain.test.ts)覆盖。Roadmap 标记该验收为完成；发布决策仍未获批准，v1.2.2 与 TASK-030 继续阻塞。
+
+## TASK-031 拒绝歧义 v1 归属
+
+复核发现，v1 Decision 对同一行匹配多个测试记录的 finding 会重复用于分类，仍可能接受无法确定 owner 的 envelope。现在每条 v1 非 Parser finding 必须按文件和源码行范围唯一匹配一条测试记录；零条或多条匹配都会使 Decision 和 Gate 返回 `2`。不修改 v1 Review JSON 字段，也不改变无歧义输入的 `0`/`1`/`2` 结果。
+
+TDD：先在 `tests/core/cli-chain.test.ts` 增加两个同一行测试共享 FAKE Helper 的端到端用例，运行 `npm exec -- vitest run tests/core/cli-chain.test.ts --reporter=dot`，观察到 1 项失败、8 项通过：Decision 实际返回 `0`，预期为 `2`。实现唯一行范围匹配并更新 `tests/core/identity-v1-compatibility.test.ts` 后，运行 `npm exec -- vitest run tests/core/cli-chain.test.ts tests/core/identity-v1-compatibility.test.ts --reporter=dot`，两个文件、18 项通过。
+
+完整本地验证：`npm test` 通过 52 个文件、577 项；`npm run lint`、`npm run typecheck`、`npm run format:check`、`npm run build` 和 `git diff --check` 通过。`npm run benchmark` 通过 43/43。构建后 `node dist/cli.js review benchmarks --format json` 按预期返回 `1`，汇总 76 个测试、25 FAKE、29 WEAK、22 UNASSESSED、0 INVALID；默认 v1 JSON 的 `scope` 为 null。
+
+边界：相同 v1 tests、findings 和 summary 仍不能证明 Helper 调用图所有权；新的校验会拒绝歧义快照而不猜测 owner。TASK-031 发布决策仍待批准，v1.2.2 与 TASK-030 继续阻塞。

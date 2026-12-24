@@ -62,7 +62,7 @@ flowchart LR
 
 `--policy <path>` supplies an advisory policy to the source-only audit. Invalid policy input exits `2`. The policy evaluator only reports disabled/active selection counts; it cannot remove findings, create a CI gate, or make a release decision.
 
-`ata decision <envelope>` is an advisory decision adapter with valid exit code `0`; malformed envelopes exit `2` and produce no partial decision output.
+`ata decision <envelope>` is an advisory decision adapter with valid exit code `0`; malformed envelopes exit `2` and produce no partial decision output. For v1, each non-parser finding must fall within exactly one test record's file and source line range. Zero or multiple matches fail closed with exit code `2`.
 
 `audit-reference.yml` projects changed-since audit JSON onto the strict `DecisionEnvelope` allowlist before invoking `decision`; audit-only metadata is not passed through.
 

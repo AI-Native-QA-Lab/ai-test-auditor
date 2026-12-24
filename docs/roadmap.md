@@ -103,7 +103,7 @@ flowchart LR
 
 v1.2.2 acceptance covers safe output, bounded API010 evidence and consistent rule and summary validation. v1.3 acceptance covers approved ownership migration, measured analysis reuse, discovery diagnostics and benchmark and CLI regression evidence. External adapters and scoring formula changes remain outside these versions.
 
-v1.2.2 preserves public JSON and exit semantics. TASK-031 corrects cases that are provably representable in v1. A reproduced pair of snapshots has identical v1 fields and different helper owners, so the full contract requires an approved exception or a revised v1.2.2 release plan. TASK-003 completes the v1.3 identity work. The v1.3 identity and benchmark formats received independent approval with a migration policy. Automatic domain inference and baseline fingerprints remain design reviews until approved. Future adapters retain the v1.5+ approval boundary.
+v1.2.2 preserves the public Review JSON shape and documented exit-code meanings. Its Decision/Gate validator rejects v1 findings whose file and line match zero or multiple tests. This prevents ambiguous envelopes from being accepted but cannot recover helper ownership from identical v1 snapshots, so the full contract still requires an approved exception or revised release plan. TASK-003 completes the v1.3 identity work. The v1.3 identity and benchmark formats received independent approval with a migration policy. Automatic domain inference and baseline fingerprints remain design reviews until approved. Future adapters retain the v1.5+ approval boundary.
 
 ### Work areas and epic acceptance
 
@@ -366,11 +366,12 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 **Implementation**
 
 - Implement only ownership corrections proven safe under the existing v1 JSON and envelope semantics. Record the unrepresentable shared-helper case demonstrated below.
-- Run TASK-001 through the real projection, decision and gate. Obtain an explicit release exception for unresolved cases or replan. Keep strict validation.
+- Run TASK-001 through the real projection, decision and gate. Reject v1 non-parser findings that match zero or multiple test line ranges. Obtain an explicit release exception for unresolved cases or replan. Keep strict validation.
 
 **Acceptance**
 
 - [x] Focused regressions cover representable v1 paths, same-line/helper ownership rejection and the identical-snapshot counterexample; the counterexample is recorded without claiming full repair. See [v1 compatibility regressions](../tests/core/identity-v1-compatibility.test.ts) and the [CLI 0/1/2 matrix](../tests/core/cli-chain.test.ts).
+- [x] v1 Decision/Gate rejects findings with zero or multiple matching test line ranges. The CLI regression confirms ambiguous evidence returns `2` while unambiguous cases preserve the documented `0`/`1`/`2` outcomes.
 - [ ] Record a release decision for the unrepresentable v1 shared-helper ownership case. Without an approved exception or revised plan, v1.2.2 remains blocked. An exception must record affected scenarios, mitigation, owner and expiry. TASK-003 owns the v1.3 identity migration and full regression.
 
 **v1 ownership counterexample**

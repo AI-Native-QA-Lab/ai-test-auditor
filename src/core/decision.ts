@@ -471,11 +471,12 @@ function validateStaticSnapshot(
     !identified &&
     nonParserFindings.some(
       (finding) =>
-        !tests.some((testCase) => findingBelongsToTest(finding, testCase)),
+        tests.filter((testCase) => findingBelongsToTest(finding, testCase))
+          .length !== 1,
     )
   ) {
     throw new DecisionError(
-      'Decision finding is not associated with a test case.',
+      'Decision finding is not uniquely associated with a test case.',
     );
   }
 

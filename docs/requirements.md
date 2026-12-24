@@ -22,7 +22,7 @@ Provide a local CLI that identifies a deliberately small set of high-confidence,
 ## In scope
 
 - Node.js 20+ CLI: `ata review [path] --type unit|api|e2e|auto --format text|json [--changed-since <local-ref>] [--policy <path>] [--baseline <path>]`.
-- `ata decision <envelope.json>` converts a strict local version `1` or `2` static snapshot into an advisory JSON result. It rejects unknown fields and semantic/mutation attachments; valid decisions return `0` and are not a CI gate.
+- `ata decision <envelope.json>` converts a strict local version `1` or `2` static snapshot into an advisory JSON result. For v1, every non-parser finding must match exactly one test by file and source line range; zero or multiple matches are invalid and return `2`. It rejects unknown fields and semantic/mutation attachments; valid decisions return `0` and are not a CI gate.
 - Decision and gate validation require each finding's rule ID, classification, severity and confidence to match a catalog outcome. Invalid combinations return `2`. A snapshot does not establish its source or producer's authenticity.
 - Review protects the input and discovered test files, including excluded files, and explicitly supplied configuration, policy, baseline and evidence files from report output collisions. A collision or failed report write returns `2`.
 - `ata gate <policy.json> <audit.json>` is an explicit opt-in, FAKE-only static gate. It blocks only `FAKE`, never executes reviewed source, and returns `0`, `1`, or `2` for passed, blocked, or invalid input.
@@ -36,7 +36,7 @@ Provide a local CLI that identifies a deliberately small set of high-confidence,
 - English-first public documentation, Chinese translation, benchmark fixtures, CI, and standalone Skill assets.
 - The GitHub Actions reference workflow accepts a PR base SHA or manual `base-ref`, selects changed supported test files, and publishes advisory output without becoming a gate.
 - `ata benchmark [manifest] --format text|json` validates version `1` or `2` source-only benchmark manifests. Version 2 compares rule, classification, test owner and optional evidence offset. Version 1 keeps its original comparison. Both check explicit non-triggers and never import or execute fixture source. See the [ownership contract](./benchmark-ownership.md).
-- `--locale <en|zh-CN>` localizes text and HTML labels and catalog copy. JSON keeps the raw finding fields and includes optional extraction-scope metadata. Strict consumers should allow or ignore the additive `scope` field.
+- `--locale <en|zh-CN>` localizes text and HTML labels and catalog copy. Default v1 JSON keeps its existing field shape. Opt-in v2 JSON includes optional extraction-scope metadata; strict consumers need to allow or ignore `scope` only when reading v2.
 - Audit config accepts legacy JSON without a version and normalizes it to version `1`; unknown fields, empty include/exclude patterns, and unsupported semantic provider values are invalid input.
 
 ## Out of scope
