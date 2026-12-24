@@ -55,6 +55,8 @@ it.each([
   'function invoke(cb) { cb = () => {}; cb(); }',
   'function invoke(cb) { ({ cb } = replacement); cb(); }',
   'function invoke(cb) { if (replace) cb = other; cb(); }',
+  'const invoke = cb => (cb = () => {}, cb());',
+  'const invoke = cb => (({ cb } = replacement), cb());',
 ])('keeps a rewritten helper callback uncertain: %s', (helper) => {
   const body = `${helper} invoke(() => { expect(1).toBe(1); });`;
   expect(classifications(body, 'UT002')).not.toContain('FAKE');
@@ -64,6 +66,8 @@ it.each([
 it.each([
   'function invoke(cb) { cb(); cb = other; }',
   'function invoke(cb) { { let cb; cb = other; } cb(); }',
+  'const invoke = cb => (cb(), cb = other);',
+  'const invoke = cb => cb();',
 ])('preserves a helper callback before unrelated writes: %s', (helper) => {
   expect(
     classifications(`${helper} invoke(() => { expect(1).toBe(1); });`, 'UT002'),

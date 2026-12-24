@@ -212,9 +212,12 @@ function localHelperCallbackInvocation(
       !isShadowedBeforeScope(node.expression, parameterName, helperCallback)
     ) {
       // 参数在调用前可能被改写时，不能证明调用的是传入的原始回调。
-      const rewritten =
-        ts.isBlock(callbackBody) &&
-        hasPotentialWriteInScope(callbackBody, parameterName, parameter, node);
+      const rewritten = hasPotentialWriteInScope(
+        callbackBody,
+        parameterName,
+        parameter,
+        node,
+      );
       if (!conditional && !node.questionDotToken && !rewritten)
         guaranteed = true;
       else possible = true;

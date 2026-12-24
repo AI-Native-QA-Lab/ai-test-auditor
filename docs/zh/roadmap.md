@@ -430,6 +430,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - [x] 四项[Helper 回调回归](../../tests/core/fake-boundaries.test.ts)排除 `return`/`throw` 后及字面量 false 分支中的参数调用，不将其计入回调执行证据。
 - [x] 新增五项[回调参数写入回归](../../tests/core/fake-boundaries.test.ts)：调用前的直接、解构和条件写入保持不确定，保留调用后的写入及无关遮蔽作用域的正例。
 - [x] [FAKE 边界](../../tests/core/fake-boundaries.test.ts)与 [API010](../../tests/core/api010.test.ts)新增八项空值合并回归：排除非空基本字面量后不可达的右侧，保留 `null` 右侧的断言及请求正例。
+- [x] 四项表达式体箭头 Helper [回归](../../tests/core/fake-boundaries.test.ts)将参数写入检查扩展到直接/解构赋值的逗号表达式，同时保留未改写参数及调用后写入的正例。
 
 <a name="task-011"></a>
 

@@ -430,6 +430,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - [x] Four [helper callback regressions](../tests/core/fake-boundaries.test.ts) exclude parameter calls after `return`/`throw` and inside literal-false branches from callback execution evidence.
 - [x] Five additional [callback mutation regressions](../tests/core/fake-boundaries.test.ts) keep direct, destructuring and conditional parameter writes before invocation uncertain; preserve calls before writes and unrelated shadowed writes.
 - [x] Eight nullish-coalescing regressions across [FAKE boundaries](../tests/core/fake-boundaries.test.ts) and [API010](../tests/core/api010.test.ts) exclude unreachable fallbacks after non-null primitive literals and retain `null` fallback assertions and requests.
+- [x] Four expression-bodied arrow-helper [regressions](../tests/core/fake-boundaries.test.ts) extend parameter-write checks to direct/destructuring comma expressions while retaining unmodified calls and calls preceding writes.
 
 <a name="task-011"></a>
 
