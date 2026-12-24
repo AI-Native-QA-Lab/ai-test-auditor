@@ -33,7 +33,7 @@ npm run build
 node dist/cli.js review ./tests --format json
 ```
 
-JSON 报告会列出提取到的测试、发现项和[提取范围](./docs/zh/architecture.md#extraction-scope)。退出码 `1` 表示至少输出一个 `FAKE`。安装后的 CLI 也提供 `ata review <path>` 命令。
+JSON 报告会列出提取到的测试和发现项；opt-in schema version 2 还包含[提取范围](./docs/zh/architecture.md#extraction-scope)与测试归属。退出码 `1` 表示至少输出一个 `FAKE`。安装后的 CLI 也提供 `ata review <path>` 命令。
 
 ## 常用工作流
 
@@ -60,7 +60,7 @@ node dist/cli.js gate ./gate-policy.json ./audit-envelope.json
 npm run benchmark
 ```
 
-`--policy` 是 advisory 策略，只供参考，不改变发现项或分类；它不是默认 CI 门禁。无效策略输入返回 `2`。审计配置细节见[需求文档](./docs/zh/requirements.md)。`--locale` 会本地化文本和 HTML；默认 JSON 保持 version 1，并增加提取范围元数据。显式 schema version 2 会增加确定性测试归属，且 v2 HTML 会包含经过转义的本地源码片段。
+`--policy` 是 advisory 策略，只供参考，不改变发现项或分类；它不是默认 CI 门禁。无效策略输入返回 `2`。审计配置细节见[需求文档](./docs/zh/requirements.md)。`--locale` 会本地化文本和 HTML；默认 JSON 保持 version 1 的原有字段结构。显式 schema version 2 会增加确定性测试归属和提取范围元数据，且 v2 HTML 会包含经过转义的本地源码片段。
 
 v1.2 规则目录包含 10 条 Unit、10 条 API 和 10 条 E2E 规则。`ata benchmark` 检查源码 fixture 一致性，不衡量代码覆盖率或运行时质量。
 

@@ -403,4 +403,12 @@ PR 前的规格与标准审查发现，默认 v1 Review JSON 仍序列化了新�
 
 Benchmark ownership 与报告摘要先运行 `npm exec -- vitest run tests/report-ownership.test.ts tests/core/benchmark-ownership.test.ts tests/ci-validation.test.ts --reporter=dot`，观察到 2 项失败、14 项通过；同命令在修复后通过 3 个文件、16 项。报告视觉顺序的 RED 命令为 `npm exec -- vitest run tests/report-ownership.test.ts --reporter=dot`，观察到 1 项失败；`npm exec -- vitest run tests/report-ownership.test.ts tests/reporters.test.ts tests/core/identity-v2.test.ts` 后续通过 3 个文件、37 项。
 
-[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张更新并重新加载核对 TASK-002、003、022、024–031 与 E1、E6、E7、E8。完成卡表示本地实现或验证完成，不表示版本已发布；TASK-024、030、031 及相关 Epic 保留未完成或阻塞状态。工作区改动尚未提交或发布。
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张更新并重新加载核对 TASK-002、003、022、024–031 与 E1、E6、E7、E8。完成卡表示实现或验证完成，不表示版本已发布。TASK-024 已待远端 CI 证据；TASK-030 与 TASK-031 仍受发布门槛阻塞。
+
+## PR #19 与远端 CI 验收
+
+已将本地改动提交为 `493cbfe64c166803acfc749438ed015b33fc7792` 并推送到 `codex/v1.2.2-v1.3-static-audit`，创建指向 `main` 的 [PR #19](https://github.com/AI-Native-QA-Lab/ai-test-auditor/pull/19)。PR 保持 open，未合并。
+
+PR 的 GitHub Actions run 66 在 Node.js 20 下通过：`npm ci`、测试、lint、typecheck、format check、build、43 组 benchmark 与普通 benchmark review 退出码检查均通过。独立 Audit Reference 与 Audit Gate Reference workflow 也通过。[CI run](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064) 为 TASK-024 提供远端证据。TASK-030 和 TASK-031 仍等待 v1.2.2 发布门槛与例外决策，不作发布或合并处理。
+
+TASK-031 的可表达 v1 路径、保守拒绝行为与相同快照反例已有[聚焦回归](../../tests/core/identity-v1-compatibility.test.ts)，完整 0/1/2 CLI 链路由[回归矩阵](../../tests/core/cli-chain.test.ts)覆盖。Roadmap 标记该验收为完成；发布决策仍未获批准，v1.2.2 与 TASK-030 继续阻塞。

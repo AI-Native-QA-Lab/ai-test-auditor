@@ -33,7 +33,7 @@ npm run build
 node dist/cli.js review ./tests --format json
 ```
 
-The JSON report lists extracted tests, findings, and [extraction scope](./docs/architecture.md#extraction-scope). Exit code `1` means at least one `FAKE` finding was emitted. An installed package also exposes `ata review <path>`.
+The JSON report lists extracted tests and findings; opt-in schema version 2 also includes [extraction scope](./docs/architecture.md#extraction-scope) and test ownership. Exit code `1` means at least one `FAKE` finding was emitted. An installed package also exposes `ata review <path>`.
 
 ## Common workflows
 
@@ -60,7 +60,7 @@ node dist/cli.js gate ./gate-policy.json ./audit-envelope.json
 npm run benchmark
 ```
 
-`--policy` is advisory, is not a default CI gate, and does not change findings or classifications. Invalid policy input exits `2`. Review configuration details are in the [requirements](./docs/requirements.md). `--locale` localizes text and HTML; default JSON remains version 1 and includes additive extraction-scope metadata. Explicit schema version 2 adds deterministic test ownership. Version 2 HTML includes escaped local source excerpts.
+`--policy` is advisory, is not a default CI gate, and does not change findings or classifications. Invalid policy input exits `2`. Review configuration details are in the [requirements](./docs/requirements.md). `--locale` localizes text and HTML; default JSON remains version 1 with its existing field shape. Explicit schema version 2 adds deterministic test ownership and extraction-scope metadata. Version 2 HTML includes escaped local source excerpts.
 
 The v1.2 catalog has 10 Unit, 10 API, and 10 E2E rules. `ata benchmark` checks fixture conformance against source examples; it does not measure code coverage or runtime quality.
 

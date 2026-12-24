@@ -63,7 +63,7 @@ The review identified the following work for execution. v1.2.2 addresses compati
 
 P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. Dependencies refer to task IDs in this section.
 
-Local implementation and validation cover the work in TASK-001 through TASK-029. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. Remote CI and Node.js 20 evidence for TASK-024 is NOT_RUN. TASK-031 and TASK-030 remain blocked by the unapproved v1 release exception. Changes are not published.
+Local implementation and validation cover the work in TASK-001 through TASK-029. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. TASK-024's Node.js 20 GitHub Actions run passed on [PR #19](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064). TASK-031 and TASK-030 remain blocked by the unapproved v1 release exception. The changes are in an open PR and are not released.
 
 ### Review findings and direction
 
@@ -370,8 +370,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] The v1 counterexample and valid representable paths are characterized by focused regressions. The identical-snapshot counterexample is recorded and never treated as a successful full repair.
-- [ ] Unresolved cases have a recorded approved release exception or remain blocked. An exception records affected scenarios, mitigation, owner and expiry. TASK-003 owns the v1.3 identity migration and full regression.
+- [x] Focused regressions cover representable v1 paths, same-line/helper ownership rejection and the identical-snapshot counterexample; the counterexample is recorded without claiming full repair. See [v1 compatibility regressions](../tests/core/identity-v1-compatibility.test.ts) and the [CLI 0/1/2 matrix](../tests/core/cli-chain.test.ts).
+- [ ] Record a release decision for the unrepresentable v1 shared-helper ownership case. Without an approved exception or revised plan, v1.2.2 remains blocked. An exception must record affected scenarios, mitigation, owner and expiry. TASK-003 owns the v1.3 identity migration and full regression.
 
 **v1 ownership counterexample**
 
@@ -678,7 +678,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **Acceptance**
 
 - [x] Local CLI tests exercise wrong ownership, missing, unexpected and non-trigger findings. The 43-case benchmark passes and review benchmarks returns the documented 1.
-- [ ] Node.js 20 and remote CI remain NOT_RUN.
+- [x] Node.js 20 remote GitHub Actions CI passed on PR #19, run 66. See the [CI run](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064).
 
 <a name="task-025"></a>
 

@@ -36,7 +36,7 @@ AI 辅助开发可能产生能编译、能运行、甚至提高覆盖率，却�
 - 英文主文档、中文翻译、基准 fixture、CI 与独立 Skill。
 - GitHub Actions 参考工作流接受 PR base SHA 或手动 `base-ref`，选择变更的受支持测试文件并发布建议性输出，不成为门禁。
 - `ata benchmark [manifest] --format text|json` 校验 version `1` 或 `2` 的纯源码 benchmark manifest。v2 比对规则、分类、测试 owner 和可选证据偏移，v1 保留原有比对。两者均检查明确的 non-triggers，不 import 或执行 fixture 源码。见[归属契约](./benchmark-ownership.md)。
-- `--locale <en|zh-CN>` 本地化 text 与 HTML 标签和规则目录 copy；JSON 保留原始 Finding 字段，并包含可选提取范围元数据。严格消费方应允许或忽略新增的 `scope` 字段。
+- `--locale <en|zh-CN>` 本地化 text 与 HTML 标签和规则目录 copy；默认 v1 JSON 保留原有字段结构，opt-in v2 JSON 才包含可选提取范围元数据。严格消费方仅在读取 v2 JSON 时需要允许 `scope` 字段。
 - 审计配置兼容没有 version 的旧 JSON，并将其规范化为 version `1`；未知字段、空 include/exclude 模式和不支持的 semantic provider 值属于无效输入。
 
 ## 范围外

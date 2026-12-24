@@ -65,7 +65,7 @@ v1.2.2 保留公开 JSON 和退出码语义。TASK-031 修复可证明由 v1 表
 
 P0 涵盖正确性、数据安全和门禁可靠性。P1 涵盖核心分析与验证改进。P2 涵盖需测量收益的优化和后续设计。依赖使用本节的任务编号。
 
-本地实现已覆盖 TASK-001 至 TASK-029 中的实现与验证工作。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。TASK-024 的远端 CI 和 Node.js 20 证据为 NOT_RUN。TASK-031 和 TASK-030 仍因 v1 发布例外未批准而阻塞。改动尚未发布。
+本地实现已覆盖 TASK-001 至 TASK-029 中的实现与验证工作。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。TASK-024 的 Node.js 20 GitHub Actions 已在 [PR #19](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064) 通过。TASK-031 和 TASK-030 仍因 v1 发布例外未批准而阻塞。改动处于开放 PR 中，尚未发布。
 
 ### 审查发现与优化方向
 
@@ -370,8 +370,8 @@ v1.5 进入条件为核心任务通过或有明确批准的例外，并完成独
 
 **验收标准**
 
-- [ ] 每项声明兼容的修复均通过聚焦 0/1/2 回归。记录相同快照反例，不将其判为完整修复。
-- [ ] 未解决场景须记录批准的发布例外，否则保持阻塞。例外须注明受影响场景、缓解措施、负责人和到期时间。TASK-003 负责 v1.3 身份迁移和完整回归。
+- [x] 聚焦回归覆盖可表达的 v1 路径、同行/Helper 归属拒绝和相同快照反例；记录该反例且不声称已完整修复。见 [v1 兼容回归](../../tests/core/identity-v1-compatibility.test.ts) 与 [CLI 0/1/2 矩阵](../../tests/core/cli-chain.test.ts)。
+- [ ] 记录 v1 共享 Helper 无法表达归属场景的发布决策。未批准例外或修订计划前，v1.2.2 保持阻塞。例外须注明受影响场景、缓解措施、负责人和到期时间。TASK-003 负责 v1.3 身份迁移和完整回归。
 
 **v1 归属反例**
 
@@ -677,8 +677,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **验收标准**
 
 - [x] 每类不匹配均使 Benchmark 与 CI 失败。正常 Benchmark 通过，review benchmarks 按文档返回 1。
-- [ ] 实际运行后记录 Node.js 20 CI 结果。取得证据前将远端 CI 标为 NOT_RUN。
-      本地命令和 CI 配置已验证。远端 CI 与 Node.js 20 尚未运行。
+- [x] Node.js 20 远端 GitHub Actions CI 在 PR #19 的 run 66 中通过。见 [CI 运行](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064)。
 
 <a name="task-025"></a>
 
