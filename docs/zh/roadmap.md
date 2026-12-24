@@ -65,7 +65,7 @@ v1.2.2 保留公开 Review JSON 字段结构和已文档化的退出码含义。
 
 P0 涵盖正确性、数据安全和门禁可靠性。P1 涵盖核心分析与验证改进。P2 涵盖需测量收益的优化和后续设计。依赖使用本节的任务编号。
 
-本地实现和验证已覆盖 TASK-001 至 TASK-029。TASK-031 的兼容 v1 Decision/Gate 修复也已完成：非 Parser Finding 必须按源码文件和行范围唯一匹配一个测试；匹配有歧义时返回退出码 `2`，且不改变 v1 Review JSON 结构。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。PR #19 的 head `17b43c7` 已在 Node.js 20 上通过 [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437)、[Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) 和 [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438)。v1 无法表达的共享 Helper 发布例外仍未获批，因此 TASK-031 和依赖它的 TASK-030 继续阻塞。改动处于开放 PR 中，尚未发布。
+本地实现和验证已覆盖 TASK-001 至 TASK-029。TASK-031 的兼容 v1 Decision/Gate 修复也已完成：非 Parser Finding 必须按源码文件和行范围唯一匹配一个测试；匹配有歧义时返回退出码 `2`，且不改变 v1 Review JSON 结构。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。PR #19 的代码提交 `17b43c7` 已在 Node.js 20 上通过 [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437)、[Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) 和 [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438)。文档跟进提交 `85203fc` 也已通过 [CI run 72](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785)、[Audit Reference run 13](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835796) 和 [Audit Gate Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835736)。v1 无法表达的共享 Helper 发布例外仍未获批，因此 TASK-031 和依赖它的 TASK-030 继续阻塞。改动处于开放 PR 中，尚未发布。
 
 ### 审查发现与优化方向
 
@@ -149,21 +149,21 @@ Epic 在其全部任务验收证据与版本决策记录齐备后关闭。跨版
 
 **v1.2.2 — 正确性与可靠性**
 
-- [ ] 发布决策须记录 TASK-001 的真实复现和 TASK-002 的身份契约决策。
-- [ ] 输出路径保护与原子写入通过，输入内容和已有报告在失败时保持不变。
-- [ ] API010 误报反例及合法正例通过，规则目录与快照校验拒绝非法组合。
-- [ ] 保留公开 JSON、评分公式、退出码及仅 FAKE 阻断。无歧义场景须通过 0/1/2 契约。
+- [ ] 使用 TASK-001 的真实复现和 TASK-002 的身份契约作为证据，记录发布决策。
+- [x] 输出路径保护与原子写入通过，输入内容和已有报告在失败时保持不变。
+- [x] API010 误报反例及合法正例通过，规则目录与快照校验拒绝非法组合。
+- [x] 保留公开 JSON、评分公式、退出码及仅 FAKE 阻断。无歧义场景须通过 0/1/2 契约。
 - [ ] TASK-031 验证可兼容的修复。已复现的 v1 Helper 歧义须明确批准发布例外或调整计划。TASK-003 须在 v1.3 通过完整契约。
-- [ ] 运行项目文档规定的测试、lint、类型、格式、构建和基准检查，核对双语文档。
+- [x] 运行项目文档规定的测试、lint、类型、格式、构建和基准检查，核对双语文档。
 
 **v1.3 — 静态分析强化**
 
-- [ ] 记录 v1.2.2 门槛决策。实施身份和公开契约迁移前须独立批准，独立分析工作可并行开展。
-- [ ] 完整归属与 CLI 退出码矩阵通过，包括共享 Helper、同行测试、INVALID 和非法 Envelope。
-- [ ] 31 条规则具有合法输出契约，FAKE 复核完成，正反 Benchmark 完整且纳入 CI。
-- [ ] 文件 AST 与测试事实复用有测量证据，输出一致；记录耗时、内存与遍历计数。
-- [ ] 发现范围和遗漏可解释，自动领域及 Baseline 决策有记录，未批准的默认值或匹配语义保持不变。
-- [ ] 报告可追溯，明显 HTML 改动完成原型与同状态视觉验收。双语文档与 Project 证据一致。
+- [ ] 记录 v1.2.2 发布门槛决策。opt-in 身份和公开契约迁移已在实施前独立获批并完成。
+- [x] 完整归属与 CLI 退出码矩阵通过，包括共享 Helper、同行测试、INVALID 和非法 Envelope。
+- [x] 31 条规则具有合法输出契约，FAKE 复核完成，正反 Benchmark 完整且纳入 CI。
+- [x] 文件 AST 与测试事实复用有测量证据，输出一致；记录耗时、内存与遍历计数。
+- [x] 发现范围和遗漏可解释，自动领域及 Baseline 决策有记录，未批准的默认值或匹配语义保持不变。
+- [x] 报告可追溯，明显 HTML 改动完成原型与同状态视觉验收。双语文档与 Project 证据一致。
 
 v1.5 进入条件为核心任务通过或有明确批准的例外，并完成独立 Evidence Contract 设计审批。此后仍需独立评审各适配器。
 
@@ -678,7 +678,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **验收标准**
 
 - [x] 每类不匹配均使 Benchmark 与 CI 失败。正常 Benchmark 通过，review benchmarks 按文档返回 1。
-- [x] Node.js 20 远端 GitHub Actions CI 在 PR #19 的 run 66 中通过。见 [CI 运行](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064)。
+- [x] Node.js 20 远端 GitHub Actions CI 在提交 `85203fc` 的 PR #19 run 72 中通过。见 [CI 运行](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785)。
 
 <a name="task-025"></a>
 
@@ -702,17 +702,18 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **命令退出码验收矩阵**
 
-| 场景                    | Review | Decision | Gate |
-| ----------------------- | -----: | -------: | ---: |
-| UNASSESSED / 无 Finding |      0 |        0 |    0 |
-| 仅 WEAK                 |      0 |        0 |    0 |
-| FAKE                    |      1 |        0 |    1 |
-| 合法 INVALID 快照       |      2 |        0 |    2 |
-| 非法 Envelope           |      — |        2 |    2 |
-| 外部 Helper FAKE        |      1 |        0 |    1 |
-| 同行测试，仅 WEAK       |      0 |        0 |    0 |
+| 场景                     | Review | Decision | Gate |
+| ------------------------ | -----: | -------: | ---: |
+| UNASSESSED / 无 Finding  |      0 |        0 |    0 |
+| 仅 WEAK                  |      0 |        0 |    0 |
+| FAKE                     |      1 |        0 |    1 |
+| 合法 INVALID 快照        |      2 |        0 |    2 |
+| 非法 Envelope            |      — |        2 |    2 |
+| 外部 Helper FAKE         |      1 |        0 |    1 |
+| 同行测试，仅 WEAK        |      0 |        0 |    0 |
+| 同行测试共享 FAKE Helper |      1 |        2 |    2 |
 
-合法 INVALID 快照的 Decision 可返回 0；参考工作流可在 Review 返回 2 时提前停止。归属场景在 TASK-003 完成后验证。
+合法 INVALID 快照的 Decision 可返回 0；参考工作流可在 Review 返回 2 时提前停止，因此非法 Envelope 也会独立检查。TASK-003 的 v2 归属和 TASK-031 对 v1 同行共享 Helper 的失败关闭行为，已由本地 CLI 与身份回归覆盖。
 
 <a name="task-026"></a>
 

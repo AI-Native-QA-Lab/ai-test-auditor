@@ -428,3 +428,9 @@ TDD：先在 `tests/core/cli-chain.test.ts` 增加两个同一行测试共享 FA
 复核发现双语 Roadmap 摘要仍引用较早的 CI run 68，并称测试归属和 CLI 链路待验证，与 TASK-031 已完成的唯一匹配修复不一致。现已同步英文与中文摘要：记录 v1 Decision/Gate 对零个或多个文件/行范围匹配的拒绝行为、保留 v1 JSON 结构、opt-in v2 ownership 链路证据及共享 Helper 发布限制。
 
 PR #19 描述已更新至提交 `17b43c70feff6cee6b906ea7331485b920ab5d8c`，包含本地 577 项测试及 lint、typecheck、format、build、benchmark 43/43 证据。Node.js 20 的 GitHub Actions CI run 70、Audit Reference run 12、Audit Gate Reference run 11 均通过。GitHub Project 的 TASK-031 与 TASK-030 卡片已追加中英文实现/验证说明，字段保持 `In Progress / Blocked / Blocked`；TASK-031 发布决策仍未批准，TASK-030 继续阻塞。PR 保持 open 且 unmerged，没有发布或合并操作。
+
+## 2026-12-24 Roadmap 验收矩阵对齐
+
+逐项复核 v1.2.2 与 v1.3 的里程碑验收标准，对已有 task 证据的安全修复、API010、快照契约、验证、完整归属/CLI 矩阵、规则与 Benchmark、性能、发现范围以及报告/双语材料标记完成。v1.2.2 发布决策、TASK-031 的共享 Helper 例外或修订计划，以及 TASK-030 版本结论继续未完成。
+
+TASK-025 增加同行测试共享 FAKE Helper 的退出码行：Review `1`、Decision `2`、Gate `2`；移除“TASK-003 完成后再验证”的过期说明。TASK-024 的远端验收证据更新为提交 `85203fc` 的 Node.js 20 CI run 72。上述变更只校准计划状态与说明，不修改运行行为；双语 Roadmap 的验收项和退出码表保持对应。

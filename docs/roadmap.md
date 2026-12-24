@@ -63,7 +63,7 @@ The review identified the following work for execution. v1.2.2 addresses compati
 
 P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. Dependencies refer to task IDs in this section.
 
-Local implementation and validation cover TASK-001 through TASK-029. TASK-031's compatible v1 Decision/Gate fix is also implemented: non-Parser findings must match exactly one test by source file and line range, and ambiguous matches return exit code `2` without changing the v1 Review JSON shape. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. PR #19 head `17b43c7` passed [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437), [Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) and [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438) on Node.js 20. TASK-031's unrepresentable v1 shared-helper release exception remains unapproved, so TASK-031 and dependent TASK-030 remain blocked. The changes are in an open PR and are not released.
+Local implementation and validation cover TASK-001 through TASK-029. TASK-031's compatible v1 Decision/Gate fix is also implemented: non-Parser findings must match exactly one test by source file and line range, and ambiguous matches return exit code `2` without changing the v1 Review JSON shape. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. PR #19 code commit `17b43c7` passed [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437), [Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) and [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438) on Node.js 20. Documentation follow-up commit `85203fc` also passed [CI run 72](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785), [Audit Reference run 13](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835796) and [Audit Gate Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835736). TASK-031's unrepresentable v1 shared-helper release exception remains unapproved, so TASK-031 and dependent TASK-030 remain blocked. The changes are in an open PR and are not released.
 
 ### Review findings and direction
 
@@ -149,21 +149,21 @@ Individual task estimates sum to 29–47 person-days. Phase 2 adds the provision
 
 **v1.2.2 — Correctness and reliability**
 
-- [ ] The release decision requires the TASK-001 reproductions and the TASK-002 identity decision.
-- [ ] Output collision protection and atomic writes pass. Inputs and existing reports survive failures.
-- [ ] API010 positive and negative cases pass, and catalog-backed snapshot validation rejects illegal combinations.
-- [ ] Preserve public JSON, score formulas, exit codes and FAKE-only blocking. Unambiguous cases pass the 0/1/2 contract.
+- [ ] Record the release decision using the TASK-001 reproductions and TASK-002 identity contract as evidence.
+- [x] Output collision protection and atomic writes pass. Inputs and existing reports survive failures.
+- [x] API010 positive and negative cases pass, and catalog-backed snapshot validation rejects illegal combinations.
+- [x] Preserve public JSON, score formulas, exit codes and FAKE-only blocking. Unambiguous cases pass the 0/1/2 contract.
 - [ ] TASK-031 verifies any compatible fixes. The reproduced v1 helper ambiguity requires an explicit release exception or a revised release plan. TASK-003 must pass the full contract in v1.3.
-- [ ] Run documented tests, lint, type checks, formatting, build and benchmark checks, and reconcile bilingual documentation.
+- [x] Run documented tests, lint, type checks, formatting, build and benchmark checks, and reconcile bilingual documentation.
 
 **v1.3 — Static analysis hardening**
 
-- [ ] Record the v1.2.2 gate decision. Obtain independent approval before implementing the identity and public-contract migration. Independent analysis work can proceed in parallel.
-- [ ] The full ownership and CLI exit matrix passes, including shared helpers, same-line tests, INVALID and malformed envelopes.
-- [ ] All 31 rules have legal outcome contracts, FAKE review is complete, and positive and negative benchmark cases run in CI.
-- [ ] File AST and test-fact reuse have measured evidence and unchanged outputs. Record time, memory and traversal counts.
-- [ ] Discovery limitations are explainable. Record automatic-domain and baseline decisions, preserving unapproved defaults and matching semantics.
-- [ ] Reports are traceable. Material HTML changes have a prototype and visual acceptance evidence for matching states. Bilingual documentation and Project evidence agree.
+- [ ] Record the v1.2.2 gate decision. The opt-in identity and public-contract migration was independently approved before implementation and is complete.
+- [x] The full ownership and CLI exit matrix passes, including shared helpers, same-line tests, INVALID and malformed envelopes.
+- [x] All 31 rules have legal outcome contracts, FAKE review is complete, and positive and negative benchmark cases run in CI.
+- [x] File AST and test-fact reuse have measured evidence and unchanged outputs. Record time, memory and traversal counts.
+- [x] Discovery limitations are explainable. Record automatic-domain and baseline decisions, preserving unapproved defaults and matching semantics.
+- [x] Reports are traceable. Material HTML changes have a prototype and visual acceptance evidence for matching states. Bilingual documentation and Project evidence agree.
 
 v1.5 entry requires core task evidence or explicitly approved exceptions and independent Evidence Contract design approval. Each future adapter still requires its own design review.
 
@@ -679,7 +679,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **Acceptance**
 
 - [x] Local CLI tests exercise wrong ownership, missing, unexpected and non-trigger findings. The 43-case benchmark passes and review benchmarks returns the documented 1.
-- [x] Node.js 20 remote GitHub Actions CI passed on PR #19, run 66. See the [CI run](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064).
+- [x] Node.js 20 remote GitHub Actions CI passed on PR #19, run 72 for commit `85203fc`. See the [CI run](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785).
 
 <a name="task-025"></a>
 
@@ -704,17 +704,18 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Command exit-code acceptance matrix**
 
-| Scenario                   | Review | Decision | Gate |
-| -------------------------- | -----: | -------: | ---: |
-| Unassessed / no finding    |      0 |        0 |    0 |
-| WEAK only                  |      0 |        0 |    0 |
-| FAKE                       |      1 |        0 |    1 |
-| Valid INVALID snapshot     |      2 |        0 |    2 |
-| Malformed envelope         |      — |        2 |    2 |
-| External helper FAKE       |      1 |        0 |    1 |
-| Same-line tests, WEAK only |      0 |        0 |    0 |
+| Scenario                              | Review | Decision | Gate |
+| ------------------------------------- | -----: | -------: | ---: |
+| Unassessed / no finding               |      0 |        0 |    0 |
+| WEAK only                             |      0 |        0 |    0 |
+| FAKE                                  |      1 |        0 |    1 |
+| Valid INVALID snapshot                |      2 |        0 |    2 |
+| Malformed envelope                    |      — |        2 |    2 |
+| External helper FAKE                  |      1 |        0 |    1 |
+| Same-line tests, WEAK only            |      0 |        0 |    0 |
+| Same-line tests sharing a FAKE helper |      1 |        2 |    2 |
 
-Decision may return 0 for a valid INVALID snapshot. The reference workflow may stop when Review returns 2. Verify ownership scenarios after TASK-003.
+Decision may return 0 for a valid INVALID snapshot. The reference workflow may stop when Review returns 2, so malformed envelopes are also checked independently. TASK-003 v2 ownership and TASK-031's fail-closed v1 shared-helper case are covered by the local CLI and identity regressions.
 
 <a name="task-026"></a>
 
