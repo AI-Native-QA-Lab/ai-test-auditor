@@ -429,6 +429,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - [x] Each FAKE outcome has representative positive and negative regression evidence. Uncertain patterns yield WEAK or no finding. The [rule review](./fake-rule-review.md) records changed behavior.
 - [x] Four [helper callback regressions](../tests/core/fake-boundaries.test.ts) exclude parameter calls after `return`/`throw` and inside literal-false branches from callback execution evidence.
 - [x] Five additional [callback mutation regressions](../tests/core/fake-boundaries.test.ts) keep direct, destructuring and conditional parameter writes before invocation uncertain; preserve calls before writes and unrelated shadowed writes.
+- [x] Eight nullish-coalescing regressions across [FAKE boundaries](../tests/core/fake-boundaries.test.ts) and [API010](../tests/core/api010.test.ts) exclude unreachable fallbacks after non-null primitive literals and retain `null` fallback assertions and requests.
 
 <a name="task-011"></a>
 

@@ -140,6 +140,17 @@ export function isExcludedBranch(parent: ts.Node, child: ts.Node): boolean {
     );
   }
   if (ts.isBinaryExpression(parent) && child === parent.right) {
+    if (parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
+      let left = parent.left;
+      while (ts.isParenthesizedExpression(left)) left = left.expression;
+      // 非空基本字面量即使是假值，也不会执行空值合并运算符的右侧。
+      return (
+        booleanLiteral(left) !== undefined ||
+        ts.isNumericLiteral(left) ||
+        ts.isBigIntLiteral(left) ||
+        ts.isStringLiteralLike(left)
+      );
+    }
     const left = booleanLiteral(parent.left);
     return (
       (left === false &&

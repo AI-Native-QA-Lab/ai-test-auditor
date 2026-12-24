@@ -24,6 +24,21 @@ async function api010(source: string): Promise<boolean> {
 const playwright = "import { test } from '@playwright/test';\n";
 
 it.each([
+  ['false', false],
+  ['null', true],
+] as const)(
+  'checks nullish request reachability after %s',
+  async (left, expected) => {
+    expect(
+      await api010(
+        playwright +
+          `test('x', async ({ request }) => { try { ${left} ?? await request.get('/items'); } catch {} });`,
+      ),
+    ).toBe(expected);
+  },
+);
+
+it.each([
   ['while (false) { await request.get("/items"); }', false],
   ['for (; false;) { await request.get("/items"); }', false],
   ['for (; false; await request.get("/items")) {}', false],

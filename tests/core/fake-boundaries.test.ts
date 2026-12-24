@@ -25,6 +25,21 @@ function classifications(
     .map((finding) => finding.classification);
 }
 
+it.each(['false', '0', '""', '((true))', '0n'])(
+  'ignores the unreachable nullish fallback after %s',
+  (left) => {
+    const body = `${left} ?? expect(1).toBe(1);`;
+    expect(classifications(body, 'UT002')).toEqual([]);
+    expect(classifications(body, 'UT001')).toEqual(['FAKE']);
+  },
+);
+
+it('retains an assertion in a null fallback', () => {
+  expect(classifications('null ?? expect(1).toBe(1);', 'UT002')).toEqual([
+    'FAKE',
+  ]);
+});
+
 it.each([
   'function invoke(cb) { return; cb(); }',
   'function invoke(cb) { throw new Error("stop"); cb(); }',
