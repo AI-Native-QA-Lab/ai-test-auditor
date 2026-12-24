@@ -26,6 +26,17 @@ function classifications(
 }
 
 it.each([
+  'function invoke(cb) { return; cb(); }',
+  'function invoke(cb) { throw new Error("stop"); cb(); }',
+  'function invoke(cb) { if (false) cb(); }',
+  'function invoke(cb) { while (false) cb(); }',
+])('does not follow an unreachable helper callback: %s', (helper) => {
+  const body = `${helper} invoke(() => { expect(1).toBe(1); });`;
+  expect(classifications(body, 'UT002')).not.toContain('FAKE');
+  expect(classifications(body, 'UT001')).toEqual(['FAKE']);
+});
+
+it.each([
   ['expect(1).toBe(1);', 'UT002', ['FAKE']],
   ['expect(1).toBeGreaterThan(1);', 'UT002', []],
   ['expect(1).not.toBe(1);', 'UT002', []],

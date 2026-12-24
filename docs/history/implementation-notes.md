@@ -1,5 +1,9 @@
 # 实施经验
 
+## 2026-12-24 按优先级修复 Helper 回调可达性
+
+P0 复核未发现新的兼容归属修复点，TASK-031 发布决策保持阻塞。P1 复核发现本地 Helper 在 return/throw 后调用回调时，仍将该回调中的 UT002 视为 FAKE；if(false)/while(false) 中的参数调用也被错误计为不确定执行证据。先增加四项回归并观察全部 RED，再在参数调用分析中复用 isLocallyReachable，聚焦 FAKE 边界与回调测试通过 44 项。双语规则与 Roadmap 同步记录此边界，不引入运行或网络行为。
+
 ## 2026-12-24 整体审查及循环可达性修复
 
 对 main 到 PR #19 的全部改动进行规格和规范审查，确认 source-only、保守 FAKE、显式 v2 身份迁移和已批准报告范围方向一致。审查发现 API010 会将 while(false) 和 for(;false;) 循环体及更新表达式中的请求视为可达。聚焦测试先出现 3 项预期 RED（误报 API010），修复共享 isExcludedBranch 后 API010 与 FAKE 边界测试共 66 项通过。保留 for 初始化和 do...while 首次执行的正例，双语规则文档同步说明。TASK-031 发布决策和 TASK-030 版本结论仍未批准。

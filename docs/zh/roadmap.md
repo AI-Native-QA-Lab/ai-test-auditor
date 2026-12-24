@@ -427,6 +427,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **验收标准**
 
 - [x] 每个 FAKE 输出有代表性正反回归证据。上下文不确定时输出 WEAK 或不报告，[规则复核](./fake-rule-review.md)记录行为变化。
+- [x] 四项[Helper 回调回归](../../tests/core/fake-boundaries.test.ts)排除 `return`/`throw` 后及字面量 false 分支中的参数调用，不将其计入回调执行证据。
 
 <a name="task-011"></a>
 

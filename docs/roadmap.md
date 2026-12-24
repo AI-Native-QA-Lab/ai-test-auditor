@@ -427,6 +427,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **Acceptance**
 
 - [x] Each FAKE outcome has representative positive and negative regression evidence. Uncertain patterns yield WEAK or no finding. The [rule review](./fake-rule-review.md) records changed behavior.
+- [x] Four [helper callback regressions](../tests/core/fake-boundaries.test.ts) exclude parameter calls after `return`/`throw` and inside literal-false branches from callback execution evidence.
 
 <a name="task-011"></a>
 

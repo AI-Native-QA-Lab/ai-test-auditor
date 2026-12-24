@@ -8,6 +8,7 @@ import {
 import { resolveLocalCallback } from '../core/callback-resolution.js';
 import type { Framework } from '../core/types.js';
 import { isFunctionNode, type FunctionNode } from './ast-functions.js';
+import { isLocallyReachable } from './source-flow.js';
 
 const ARRAY_CALLBACK_METHODS = new Set([
   'every',
@@ -201,6 +202,8 @@ function localHelperCallbackInvocation(
   function inspect(node: ts.Node, conditional: boolean): void {
     if (guaranteed) return;
     if (node !== callbackBody && isFunctionNode(node)) return;
+    // 不将静态不可达的参数调用视为回调执行证据。
+    if (!isLocallyReachable(node, callbackBody)) return;
 
     if (
       ts.isCallExpression(node) &&
