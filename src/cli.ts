@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 
 import { pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
-import { rename, rm, writeFile } from 'node:fs/promises';
+import { open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, basename, join, resolve } from 'node:path';
 import { Command, CommanderError, Option } from 'commander';
-import { auditPath, InputPathError, type ReviewType } from './core/audit.js';
+import {
+  auditPath,
+  InputPathError,
+  isFileSystemError,
+  type ReviewType,
+} from './core/audit.js';
+import { scanFiles } from './core/scanner.js';
 import { ChangedFilesError } from './core/changed-files.js';
 import {
   renderHtml,
@@ -101,6 +108,15 @@ export async function runCli(
         .choices(['text', 'json', 'html'])
         .default('text'),
     )
+    .addOption(
+      new Option('--schema-version <version>', 'review identity schema version')
+        .choices(['1', '2'])
+        .default('1'),
+    )
+    .option(
+      '--identity-root <dir>',
+      'required source root for schema version 2',
+    )
     .option('--locale <locale>', 'human-readable report locale', 'en')
     .option('--output <path>', 'write the report to a file')
     .option(
@@ -117,6 +133,8 @@ export async function runCli(
         options: {
           readonly type: ReviewType;
           readonly format: OutputFormat;
+          readonly schemaVersion: '1' | '2';
+          readonly identityRoot?: string;
           readonly locale: string;
           readonly output?: string;
           readonly printOutputPath?: boolean;
@@ -129,12 +147,24 @@ export async function runCli(
         },
       ) => {
         const locale = parseReportLocale(options.locale);
+        if (options.schemaVersion === '2' && options.format === 'text') {
+          throw new InputPathError(
+            'Schema version 2 requires JSON or HTML output.',
+          );
+        }
+        const sources = new Map<string, string>();
         const result = await auditPath(inputPath, {
           type: options.type,
           configPath: options.config,
           changedSince: options.changedSince,
           policyPath: options.policy,
           baselinePath: options.baseline,
+          schemaVersion: options.schemaVersion,
+          identityRoot: options.identityRoot,
+          onSource:
+            options.schemaVersion === '2' && options.format === 'html'
+              ? (path, source) => sources.set(path, source)
+              : undefined,
         });
         const semantic = options.semanticReport
           ? await loadSemanticReport(options.semanticReport)
@@ -147,11 +177,18 @@ export async function runCli(
           options.format === 'json'
             ? renderJson(rendered)
             : options.format === 'html'
-              ? renderHtml(rendered, locale)
+              ? renderHtml(rendered, locale, sources)
               : renderText(rendered, locale);
         const outputPath =
           options.output ?? defaultReportOutputPath(options.format, locale);
         if (outputPath) {
+          await protectReportInputs(inputPath, outputPath, [
+            options.config,
+            options.policy,
+            options.baseline,
+            options.semanticReport,
+            options.mutationReport,
+          ]);
           await writeReport(outputPath, text);
           if (options.printOutputPath)
             io.stderr(`Report written to: ${resolve(outputPath)}\n`);
@@ -266,13 +303,59 @@ export async function runCli(
   }
 }
 
-async function writeReport(path: string, text: string): Promise<void> {
-  const temporary = join(dirname(path), `.${basename(path)}.tmp`);
+async function protectReportInputs(
+  inputPath: string,
+  outputPath: string,
+  otherPaths: readonly (string | undefined)[],
+): Promise<void> {
+  const output = await stat(outputPath).catch((error: unknown) => {
+    if (!isFileSystemError(error)) throw error;
+    if (error.code === 'ENOENT') return undefined;
+    throw new InputPathError(`Report cannot be written: ${outputPath}`);
+  });
+  if (!output) return;
+
   try {
-    await writeFile(temporary, text, 'utf8');
+    const input = await stat(inputPath);
+    const files = input.isDirectory() ? await scanFiles(inputPath) : [];
+    const paths = [inputPath, ...files, ...otherPaths];
+    for (const path of paths) {
+      if (!path) continue;
+      const protectedFile = await stat(path);
+      if (
+        resolve(path) === resolve(outputPath) ||
+        (output.ino !== 0 &&
+          output.dev === protectedFile.dev &&
+          output.ino === protectedFile.ino)
+      ) {
+        throw new InputPathError(`Report output conflicts with input: ${path}`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof InputPathError) throw error;
+    if (!isFileSystemError(error)) throw error;
+    throw new InputPathError(`Input path cannot be read: ${inputPath}`);
+  }
+}
+
+async function writeReport(path: string, text: string): Promise<void> {
+  const temporary = join(
+    dirname(path),
+    `.${basename(path)}.${randomUUID()}.tmp`,
+  );
+  let created = false;
+  try {
+    const file = await open(temporary, 'wx');
+    created = true;
+    try {
+      await file.writeFile(text, 'utf8');
+    } finally {
+      await file.close();
+    }
     await rename(temporary, path);
-  } catch {
-    await rm(temporary, { force: true });
+  } catch (error) {
+    if (created) await rm(temporary, { force: true }).catch(() => undefined);
+    if (!isFileSystemError(error)) throw error;
     throw new InputPathError(`Report cannot be written: ${path}`);
   }
 }

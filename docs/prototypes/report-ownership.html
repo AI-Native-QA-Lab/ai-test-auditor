@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Test Auditor · Report prototype</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #111827;
+        --panel: #1f2937;
+        --ink: #f3f4f6;
+        --muted: #cbd5e1;
+        --border: #475569;
+        --link: #93c5fd;
+        --fake: #fb7185;
+        --weak: #fbbf24;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px ui-sans-serif,
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1480px;
+        margin: auto;
+        padding: 32px;
+      }
+      h1 {
+        font-family: Charter, Georgia, serif;
+        letter-spacing: -0.02em;
+        margin: 24px 0;
+      }
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 3px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        padding: 8px;
+        background: var(--bg);
+        color: var(--ink);
+        border: 1px solid #64748b;
+        border-radius: 4px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 3px;
+      }
+      .preview {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .panel,
+      .card,
+      .finding,
+      fieldset {
+        background: var(--panel);
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        min-width: 0;
+      }
+      nav {
+        position: sticky;
+        top: 16px;
+      }
+      nav h2 {
+        font-size: 1rem;
+        margin: 0 0 10px;
+      }
+      #nav-toggle {
+        display: none;
+      }
+      nav button {
+        display: block;
+        text-align: left;
+        width: 100%;
+        margin: 5px 0;
+      }
+      .muted,
+      .location {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .location,
+      code,
+      pre {
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+      }
+      .selected-line {
+        display: block;
+        background: #334155;
+        color: var(--ink);
+      }
+      .counts,
+      .scores {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 12px;
+        margin: 12px 0;
+      }
+      .card b {
+        display: block;
+        font-size: 1.35rem;
+        margin-top: 6px;
+      }
+      .panel,
+      fieldset {
+        margin: 16px 0;
+      }
+      .panel h2 {
+        font-size: 1.1rem;
+        margin-bottom: 8px;
+      }
+      .finding {
+        margin: 12px 0;
+        line-height: 1.45;
+      }
+      .finding[data-kind='FAKE'] {
+        border-color: #9f1239;
+      }
+      .finding[data-kind='WEAK'] {
+        border-color: #92400e;
+      }
+      .finding header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .tag {
+        border-radius: 4px;
+        padding: 3px 8px;
+        background: #31202c;
+        color: var(--fake);
+        font-weight: 600;
+      }
+      [data-kind='WEAK'] .tag {
+        color: var(--weak);
+        background: #362d17;
+      }
+      .links,
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+      }
+      details {
+        margin: 10px 0;
+      }
+      summary {
+        cursor: pointer;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: var(--bg);
+        padding: 12px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        line-height: 1.6;
+      }
+      .hidden {
+        display: none;
+      }
+      @media (max-width: 720px) {
+        main {
+          padding: 16px;
+        }
+        .layout {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        nav {
+          position: static;
+          width: 100%;
+        }
+        #nav-toggle {
+          display: block;
+          margin: 0;
+        }
+        nav h2,
+        nav:not(.open) #nav-items {
+          display: none;
+        }
+        .content {
+          width: 100%;
+        }
+        .counts,
+        .scores {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .filters {
+          align-items: stretch;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="preview" aria-label="Prototype controls">
+        <strong>Prototype / 原型</strong>
+        <label
+          >Language / 语言
+          <select id="language">
+            <option value="en">English</option>
+            <option value="zh">简体中文</option>
+          </select></label
+        >
+        <label
+          >State / 状态
+          <select id="state">
+            <option value="findings">Findings / 发现项</option>
+            <option value="parser">Parser error / 解析错误</option>
+            <option value="unassessed">Unassessed / 未评估</option>
+            <option value="empty">No callbacks / 无回调</option>
+          </select></label
+        >
+      </section>
+      <h1>AI Test Auditor</h1>
+      <div class="layout">
+        <nav class="panel" aria-label="Report navigation">
+          <h2 id="nav-title"></h2>
+          <button
+            id="nav-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="nav-items"
+          ></button>
+          <div id="nav-items"></div>
+        </nav>
+        <section class="content">
+          <p class="muted" id="notice"></p>
+          <h2 id="counts-title"></h2>
+          <div class="counts" id="counts"></div>
+          <section class="panel">
+            <h2 id="scope-title"></h2>
+            <p id="scope"></p>
+          </section>
+          <h2 id="scores-title"></h2>
+          <div class="scores" id="scores"></div>
+          <fieldset>
+            <legend id="filter-title"></legend>
+            <div class="filters">
+              <label
+                ><span id="filter-label"></span>
+                <select id="filter">
+                  <option value="all">All / 全部</option>
+                  <option>FAKE</option>
+                  <option>WEAK</option>
+                  <option>INVALID</option>
+                </select></label
+              >
+              <button id="reset"></button>
+            </div>
+          </fieldset>
+          <section id="findings" aria-live="polite"></section>
+          <details class="panel" id="source">
+            <summary id="source-title"></summary>
+            <pre id="source-lines"></pre>
+          </details>
+        </section>
+      </div>
+    </main>
+    <script>
+      const copy = {
+        en: {
+          nav: 'Browse findings',
+          notice:
+            'Static source analysis only. Unflagged tests remain UNASSESSED.',
+          counts: 'Audit items',
+          labels: [
+            'Extracted callbacks',
+            'FAKE',
+            'WEAK',
+            'INVALID',
+            'UNASSESSED',
+          ],
+          scopeTitle: 'Extraction scope',
+          scope: [
+            '1 file selected · 4 static callbacks extracted · 0 parser diagnostics',
+            '1 file selected · 0 callbacks extracted · 1 parser diagnostic',
+            '1 file selected · 2 static callbacks extracted · 0 parser diagnostics',
+            '0 supported files selected · 0 callbacks extracted',
+          ],
+          scores: 'Scores',
+          ftr: 'Fake Test Ratio',
+          trust: 'Trust Score',
+          ftrNote: 'FAKE / assessed items, including parser diagnostics.',
+          trustNote: '100 minus deductions per finding, bounded at zero.',
+          filter: 'Filter findings',
+          classification: 'Classification',
+          reset: 'Reset filters',
+          owner: 'Owning test',
+          evidence: 'Evidence',
+          source: 'Source locations',
+          no: 'No findings match this state.',
+          remediation: 'Remediation',
+          fake: 'The assertion compares the same literal on both sides.',
+          weak: 'The assertion checks truthiness only.',
+          invalid: 'The source could not be parsed.',
+          fixFake: 'Compare with an independently derived value.',
+          fixWeak: 'Add an observable value or state assertion.',
+          fixInvalid: 'Correct the source syntax.',
+        },
+        zh: {
+          nav: '浏览发现项',
+          notice: '仅静态源码分析。未命中的测试仍为 UNASSESSED。',
+          counts: '审计项',
+          labels: ['已提取回调', 'FAKE', 'WEAK', 'INVALID', 'UNASSESSED'],
+          scopeTitle: '提取范围',
+          scope: [
+            '选中 1 个文件 · 提取 4 个静态回调 · 0 条解析诊断',
+            '选中 1 个文件 · 0 个回调 · 1 条解析诊断',
+            '选中 1 个文件 · 提取 2 个静态回调 · 0 条解析诊断',
+            '选中 0 个受支持文件 · 0 个回调',
+          ],
+          scores: '分数',
+          ftr: '虚假测试比例',
+          trust: '信任分数',
+          ftrNote: 'FAKE / 已评估项，包含解析诊断。',
+          trustNote: '从 100 按发现项扣分，最低为 0。',
+          filter: '筛选发现项',
+          classification: '分类',
+          reset: '重置筛选',
+          owner: '所属测试',
+          evidence: '证据',
+          source: '源码位置',
+          no: '当前状态没有匹配的发现项。',
+          remediation: '修复建议',
+          fake: '断言两侧使用相同字面量。',
+          weak: '断言仅检查真值。',
+          invalid: '源码无法解析。',
+          fixFake: '与独立推导的值比较。',
+          fixWeak: '补充可观察值或状态断言。',
+          fixInvalid: '修正源码语法。',
+        },
+      };
+      const states = ['findings', 'parser', 'unassessed', 'empty'];
+      const examples = [
+        [
+          {
+            kind: 'FAKE',
+            rule: 'UT002',
+            owner: 'checkout A',
+            registration: 5,
+            evidence: 2,
+          },
+          {
+            kind: 'FAKE',
+            rule: 'UT002',
+            owner: 'checkout B',
+            registration: 6,
+            evidence: 2,
+          },
+          {
+            kind: 'WEAK',
+            rule: 'UT004',
+            owner: 'status',
+            registration: 7,
+            evidence: 7,
+          },
+        ],
+        [{ kind: 'INVALID', rule: 'PARSER001', evidence: 1 }],
+        [],
+        [],
+      ];
+      const counts = [
+        [4, 2, 1, 0, 1],
+        [0, 0, 0, 1, 0],
+        [2, 0, 0, 0, 2],
+        [0, 0, 0, 0, 0],
+      ];
+      const scores = [
+        [66.67, 40],
+        [0, 90],
+        [0, 100],
+        [0, 100],
+      ];
+      const source = [
+        "1  import { test, expect } from 'vitest';",
+        '2  function check() { expect(1).toBe(1); }',
+        '3',
+        "4  describe('checkout', () => {",
+        "5    test('checkout A', () => check());",
+        "6    test('checkout B', () => check());",
+        "7    test('status', () => expect(status).toBeTruthy());",
+        "8    test('response', () => expect(status).toBe('ok'));",
+        '9  });',
+      ].join('\n');
+      const q = (id) => document.getElementById(id);
+      function render() {
+        const c = copy[q('language').value],
+          state = q('state').value,
+          i = states.indexOf(state);
+        document.documentElement.lang =
+          q('language').value === 'zh' ? 'zh-CN' : 'en';
+        for (const [id, value] of Object.entries({
+          'nav-title': c.nav,
+          'nav-toggle': c.nav,
+          notice: c.notice,
+          'counts-title': c.counts,
+          'scope-title': c.scopeTitle,
+          scope: c.scope[i],
+          'scores-title': c.scores,
+          'filter-title': c.filter,
+          'filter-label': c.classification,
+          reset: c.reset,
+          'source-title': c.source,
+        }))
+          q(id).textContent = value;
+        q('counts').innerHTML = c.labels
+          .map(
+            (label, n) =>
+              '<div class="card">' +
+              label +
+              '<b>' +
+              counts[i][n] +
+              '</b></div>',
+          )
+          .join('');
+        q('scores').innerHTML = [
+          [c.ftr, scores[i][0] + '%', c.ftrNote],
+          [c.trust, scores[i][1] + '/100', c.trustNote],
+        ]
+          .map(
+            ([label, value, note]) =>
+              '<div class="card">' +
+              label +
+              '<b>' +
+              value +
+              '</b><p class="muted">' +
+              note +
+              '</p></div>',
+          )
+          .join('');
+        const items = examples[i],
+          filter = q('filter').value;
+        const shown = items.filter(
+          (x) => filter === 'all' || x.kind === filter,
+        );
+        q('nav-items').innerHTML =
+          [...new Set(items.map((x) => x.rule))]
+            .map(
+              (rule) =>
+                '<button type="button" data-rule="' +
+                rule +
+                '">' +
+                rule +
+                ' · ' +
+                items.filter((x) => x.rule === rule).length +
+                '</button>',
+            )
+            .join('') || '<p class="muted">' + c.no + '</p>';
+        q('findings').innerHTML =
+          shown
+            .map((x) => {
+              const desc =
+                x.kind === 'FAKE'
+                  ? c.fake
+                  : x.kind === 'WEAK'
+                    ? c.weak
+                    : c.invalid;
+              const fix =
+                x.kind === 'FAKE'
+                  ? c.fixFake
+                  : x.kind === 'WEAK'
+                    ? c.fixWeak
+                    : c.fixInvalid;
+              const owner = x.owner
+                ? '<a href="#source" data-line="' +
+                  x.registration +
+                  '">' +
+                  c.owner +
+                  ' · ' +
+                  x.owner +
+                  ' · suite.test.ts:' +
+                  x.registration +
+                  '</a>'
+                : '';
+              return (
+                '<article class="finding" data-kind="' +
+                x.kind +
+                '"><header><span class="tag">' +
+                x.kind +
+                '</span><code>' +
+                x.rule +
+                '</code></header><p>' +
+                desc +
+                '</p><div class="links">' +
+                owner +
+                '<a href="#source" data-line="' +
+                x.evidence +
+                '">' +
+                c.evidence +
+                ' · suite.test.ts:' +
+                x.evidence +
+                '</a></div><details><summary>' +
+                c.remediation +
+                '</summary><p>' +
+                fix +
+                '</p></details></article>'
+              );
+            })
+            .join('') || '<p class="panel">' + c.no + '</p>';
+        const lines = (
+          state === 'parser' ? '1  const broken = ;' : source
+        ).split('\n');
+        function showSource(selected) {
+          q('source-lines').replaceChildren(
+            ...lines.map((line, index) => {
+              const span = document.createElement('span');
+              span.textContent = line + (index < lines.length - 1 ? '\n' : '');
+              if (index + 1 === selected) span.className = 'selected-line';
+              return span;
+            }),
+          );
+        }
+        showSource(0);
+        q('source').classList.toggle('hidden', state === 'empty');
+        document.querySelectorAll('[data-line]').forEach(
+          (a) =>
+            (a.onclick = () => {
+              q('source').open = true;
+              showSource(Number(a.dataset.line));
+            }),
+        );
+        document.querySelectorAll('[data-rule]').forEach(
+          (b) =>
+            (b.onclick = () => {
+              const kind = items.find((x) => x.rule === b.dataset.rule)?.kind;
+              q('filter').value = kind || 'all';
+              render();
+            }),
+        );
+      }
+      q('language').onchange = render;
+      q('nav-toggle').onclick = () => {
+        const open = q('nav-toggle').closest('nav').classList.toggle('open');
+        q('nav-toggle').setAttribute('aria-expanded', String(open));
+      };
+      q('state').onchange = () => {
+        q('filter').value = 'all';
+        render();
+      };
+      q('filter').onchange = render;
+      q('reset').onclick = () => {
+        q('filter').value = 'all';
+        render();
+      };
+      const params = new URLSearchParams(location.search);
+      for (const [id, key] of [
+        ['language', 'lang'],
+        ['state', 'state'],
+      ]) {
+        const value = params.get(key);
+        if ([...q(id).options].some((option) => option.value === value)) {
+          q(id).value = value;
+        }
+      }
+      render();
+    </script>
+  </body>
+</html>

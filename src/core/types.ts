@@ -1,3 +1,5 @@
+import type { SourceFile } from 'typescript';
+
 export type Classification =
   'INVALID' | 'FAKE' | 'WEAK' | 'STRONG' | 'UNASSESSED';
 
@@ -24,6 +26,10 @@ export type NativeAssertionBinding =
 export interface TestAnalysisContext {
   readonly source: string;
   readonly callbackStart: number;
+  readonly registrationStart?: number;
+  readonly identity?: TestIdentity;
+  readonly sourceFile?: SourceFile;
+  readonly playwrightRequestFixture?: boolean;
 }
 
 export interface TestCase {
@@ -44,6 +50,15 @@ export type AuditTestCase = Omit<
   'expectBindings' | 'analysisContext'
 >;
 
+export interface TestIdentity {
+  readonly testId: string;
+  readonly relativeFilePath: string;
+  readonly registrationOffset: number;
+  readonly callbackOffset: number;
+}
+
+export type IdentifiedTestCase = AuditTestCase & TestIdentity;
+
 export interface ParserDiagnostic {
   readonly filePath: string;
   readonly line: number;
@@ -51,6 +66,7 @@ export interface ParserDiagnostic {
 }
 
 export interface ExtractionResult {
+  readonly candidateRegistrations: number;
   readonly tests: readonly TestCase[];
   readonly diagnostics: readonly ParserDiagnostic[];
 }
@@ -64,6 +80,13 @@ export interface Finding {
   readonly line: number;
   readonly message: string;
   readonly remediation: string;
+  readonly testId?: string;
+  readonly evidenceOffset?: number;
+}
+
+export interface IdentifiedFinding extends Finding {
+  readonly testId: string;
+  readonly evidenceOffset: number;
 }
 
 export interface BaselineFindingIdentity {
@@ -146,7 +169,7 @@ export interface DecisionBaselineContext {
   readonly id: string;
 }
 
-export interface DecisionEnvelope {
+export interface DecisionEnvelopeV1 {
   readonly version: '1';
   readonly audit: {
     readonly tests: readonly AuditTestCase[];
@@ -156,6 +179,19 @@ export interface DecisionEnvelope {
     readonly baseline?: DecisionBaselineContext;
   };
 }
+
+export interface DecisionEnvelopeV2 {
+  readonly version: '2';
+  readonly audit: {
+    readonly tests: readonly IdentifiedTestCase[];
+    readonly findings: readonly Finding[];
+    readonly summary: AuditSummary;
+    readonly policy?: DecisionPolicyContext;
+    readonly baseline?: DecisionBaselineContext;
+  };
+}
+
+export type DecisionEnvelope = DecisionEnvelopeV1 | DecisionEnvelopeV2;
 
 export interface AdvisoryDecision {
   readonly version: '1';
@@ -179,7 +215,20 @@ export interface GateResult {
   readonly policyId: string;
 }
 
+export interface ExtractionScope {
+  readonly version: '1';
+  readonly discoveredFiles: number;
+  readonly selectedFiles: number;
+  readonly filteredFiles: number;
+  readonly parseAttempts: number;
+  readonly candidateRegistrations: number;
+  readonly extractedCallbacks: number;
+  readonly unsupportedRegistrations: number;
+  readonly parserDiagnostics: number;
+}
+
 export interface AuditResult {
+  readonly schemaVersion?: '2';
   readonly tests: readonly AuditTestCase[];
   readonly findings: readonly Finding[];
   readonly diagnostics?: readonly ParserDiagnostic[];
@@ -189,6 +238,7 @@ export interface AuditResult {
   readonly baseline?: BaselineComparison;
   readonly summary: AuditSummary;
   readonly selection?: FileSelection;
+  readonly scope?: ExtractionScope;
 }
 
 export interface FileSelection {

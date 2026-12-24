@@ -18,14 +18,22 @@ export function testCallbackFor(
   sourceFile: ts.SourceFile,
 ): TestCallback | undefined {
   for (const argument of call.arguments.slice(1)) {
-    const expression = unwrapExpression(argument);
-    if (isTestCallback(expression)) return expression;
-    if (!ts.isIdentifier(expression)) continue;
-
-    const callback = resolveLocalCallback(expression.text, call, sourceFile);
+    const callback = testCallbackArgumentFor(argument, call, sourceFile);
     if (callback) return callback;
   }
   return undefined;
+}
+
+export function testCallbackArgumentFor(
+  argument: ts.Expression,
+  call: ts.CallExpression,
+  sourceFile: ts.SourceFile,
+): TestCallback | undefined {
+  const expression = unwrapExpression(argument);
+  if (isTestCallback(expression)) return expression;
+  return ts.isIdentifier(expression)
+    ? resolveLocalCallback(expression.text, call, sourceFile)
+    : undefined;
 }
 
 export function resolveLocalCallback(

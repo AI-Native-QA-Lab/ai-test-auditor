@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as ts from 'typescript';
 import { testCallbackFor } from './callback-resolution.js';
+import { nodeTestRegistrationFor } from './node-test-registration.js';
 import {
   extractNativeAssertionBindings,
   visibleNativeAssertionBindingsAt,
@@ -125,6 +126,7 @@ export function extractTests(filePath: string): TestCase[] {
 
 export function extractTestsWithDiagnostics(
   filePath: string,
+  onSource?: (filePath: string, source: string) => void,
 ): ExtractionResult {
   const absolutePath = resolve(filePath);
   const sourceFile = ts.createSourceFile(
@@ -134,12 +136,34 @@ export function extractTestsWithDiagnostics(
     true,
     scriptKind(absolutePath),
   );
+  onSource?.(absolutePath, sourceFile.text);
   const framework = inferFramework(sourceFile);
   const frameworkBindings = extractFrameworkBindings(sourceFile);
+  const nodeBindings =
+    framework === 'node-test'
+      ? extractStaticNamedBindings(sourceFile, new Set(['node:test']))
+      : new Map<string, Set<string>>();
+  const nodeTests = new Set(
+    [
+      ...(nodeBindings.get('test') ?? []),
+      ...(nodeBindings.get('it') ?? []),
+    ].filter((name) => !hasAssignmentToName(sourceFile, name)),
+  );
+  const nodeSuites = new Set(
+    [...(nodeBindings.get('describe') ?? [])].filter(
+      (name) => !hasAssignmentToName(sourceFile, name),
+    ),
+  );
+  const playwrightBindings = extractStaticNamedBindings(
+    sourceFile,
+    new Set(['@playwright/test']),
+  );
   const nativeAssertionBindings = extractNativeAssertionBindings(sourceFile);
   const expectBindings = extractExpectBindings(sourceFile, framework);
   const tests: TestCase[] = [];
+  let candidateRegistrations = 0;
   const suiteCallbacks = new Set<ts.Node>();
+  const nodeSuiteNames = new Map<ts.CallExpression, string>();
   const reachableFunctions = new Set<ts.Node>();
   const visitedFunctions = new Set<ts.Node>();
 
@@ -148,7 +172,17 @@ export function extractTestsWithDiagnostics(
       ts.isCallExpression(node) &&
       isDescribeInvocation(node, sourceFile, frameworkBindings)
     ) {
-      const callback = testCallbackFor(node, sourceFile);
+      const reference = suiteRegistrationReference(node.expression);
+      const isNodeSuite =
+        reference?.kind === 'describe' &&
+        isFrameworkReference(reference.root, node, sourceFile, nodeSuites, []);
+      const registration = isNodeSuite
+        ? nodeTestRegistrationFor(node, sourceFile)
+        : undefined;
+      if (registration) nodeSuiteNames.set(node, registration.name);
+      const callback = isNodeSuite
+        ? registration?.callback
+        : testCallbackFor(node, sourceFile);
       if (callback) suiteCallbacks.add(callback);
     }
     ts.forEachChild(node, collectSuiteCallbacks);
@@ -171,14 +205,39 @@ export function extractTestsWithDiagnostics(
     }
 
     if (ts.isCallExpression(node)) {
-      const name = testName(node);
-      const callback = testCallbackFor(node, sourceFile);
+      const isTest = isTestInvocation(
+        node,
+        sourceFile,
+        frameworkBindings,
+        framework,
+      );
+      if (isTest) candidateRegistrations++;
+      const reference = testRegistrationReference(node.expression, framework);
+      const isNodeTest =
+        isTest &&
+        reference !== undefined &&
+        isFrameworkReference(reference, node, sourceFile, nodeTests, []);
+      const registration = isNodeTest
+        ? nodeTestRegistrationFor(node, sourceFile)
+        : undefined;
+      const name = isNodeTest ? registration?.name : testName(node);
+      const callback = isNodeTest
+        ? registration?.callback
+        : testCallbackFor(node, sourceFile);
 
-      if (
-        isTestInvocation(node, sourceFile, frameworkBindings, framework) &&
-        name &&
-        callback
-      ) {
+      if (isTest && name && callback) {
+        const registration = testRegistrationReference(
+          node.expression,
+          framework,
+        );
+        const playwrightRequestFixture = Boolean(
+          registration &&
+          (playwrightBindings.get('test')?.has(registration.text) ||
+            playwrightBindings.get('it')?.has(registration.text) ||
+            (framework === 'playwright' &&
+              ['test', 'it'].includes(registration.text) &&
+              !hasTopLevelBinding(sourceFile, registration.text))),
+        );
         const scopedNativeAssertionBindings = visibleNativeAssertionBindingsAt(
           callback.body,
           nativeAssertionBindings,
@@ -188,9 +247,10 @@ export function extractTestsWithDiagnostics(
         );
         tests.push({
           filePath: absolutePath,
-          name: [...suiteNames(node, sourceFile, frameworkBindings), name].join(
-            ' > ',
-          ),
+          name: [
+            ...suiteNames(node, sourceFile, frameworkBindings, nodeSuiteNames),
+            name,
+          ].join(' > '),
           framework,
           type: framework === 'playwright' ? 'e2e' : 'unknown',
           line:
@@ -205,7 +265,12 @@ export function extractTestsWithDiagnostics(
           expectBindings: scopedExpectBindings,
           analysisContext: {
             source: sourceFile.text,
+            registrationStart: node.getStart(sourceFile),
             callbackStart: callback.getStart(sourceFile),
+            sourceFile,
+            ...(playwrightRequestFixture
+              ? { playwrightRequestFixture: true }
+              : {}),
           },
         });
       }
@@ -259,7 +324,7 @@ export function extractTestsWithDiagnostics(
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '),
     }),
   );
-  return { tests, diagnostics };
+  return { tests, diagnostics, candidateRegistrations };
 }
 
 function extractExpectBindings(
@@ -382,6 +447,12 @@ function isTestInvocation(
   bindings: FrameworkBindings,
   framework: Framework,
 ): boolean {
+  if (
+    ts.isPropertyAccessExpression(call.expression) &&
+    curriedTestRegistrationModifiers[framework].has(call.expression.name.text)
+  ) {
+    return false;
+  }
   const registration = testRegistrationReference(call.expression, framework);
   return Boolean(
     registration &&
@@ -439,6 +510,7 @@ function suiteNames(
   node: ts.Node,
   sourceFile: ts.SourceFile,
   bindings: FrameworkBindings,
+  nodeSuiteNames: ReadonlyMap<ts.CallExpression, string>,
 ): string[] {
   const names: string[] = [];
   let current = node.parent;
@@ -447,7 +519,7 @@ function suiteNames(
       ts.isCallExpression(current) &&
       isDescribeInvocation(current, sourceFile, bindings)
     ) {
-      const name = testName(current);
+      const name = nodeSuiteNames.get(current) ?? testName(current);
       if (name) names.unshift(name);
     }
     current = current.parent;

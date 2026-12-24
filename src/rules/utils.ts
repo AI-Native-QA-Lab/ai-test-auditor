@@ -1,5 +1,8 @@
 import * as ts from 'typescript';
-import { visitExecutableNodes } from './ast-traversal.js';
+import {
+  visitExecutableNodes,
+  type ExecutableTraversal,
+} from './ast-traversal.js';
 import { resolveLocalCallback } from '../core/callback-resolution.js';
 import {
   isNodeComparisonMethod,
@@ -34,6 +37,8 @@ interface ExpectFactoryCall {
 }
 
 export function sourceFileFor(testCase: TestCase): ts.SourceFile {
+  if (testCase.analysisContext?.sourceFile)
+    return testCase.analysisContext.sourceFile;
   const source = testCase.analysisContext?.source ?? testCase.source;
   const scriptKind = testCase.filePath.endsWith('.tsx')
     ? ts.ScriptKind.TSX
@@ -83,10 +88,11 @@ export function expectCalls(
   expectBindings?: readonly string[],
   framework?: Framework,
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
   const calls: ts.CallExpression[] = [];
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -107,11 +113,12 @@ export function nativeAssertionCalls(
   framework: Framework = 'unknown',
   bindings: readonly NativeAssertionBinding[] = [],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
-  if (framework === 'playwright') return [];
+  if (framework === 'playwright' || bindings.length === 0) return [];
 
   const calls: ts.CallExpression[] = [];
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (!ts.isCallExpression(node)) return;
@@ -127,24 +134,48 @@ export function bareExpectCalls(
   expectBindings?: readonly string[],
   framework?: Framework,
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
   return expectCalls(
     sourceFile,
     expectBindings,
     framework,
     rootCallbackStart,
+    visit,
   ).filter((call) => {
-    const parent = call.parent;
-    if (ts.isPropertyAccessExpression(parent) && parent.expression === call) {
-      return false;
+    let expression: ts.Expression = call;
+    while (
+      ts.isParenthesizedExpression(expression.parent) ||
+      ts.isAsExpression(expression.parent) ||
+      ts.isTypeAssertionExpression(expression.parent) ||
+      ts.isNonNullExpression(expression.parent)
+    )
+      expression = expression.parent;
+    const parent = expression.parent;
+    if (ts.isExpressionStatement(parent) || ts.isVoidExpression(parent))
+      return true;
+    if (
+      ts.isPropertyAccessExpression(call.expression) &&
+      call.expression.name.text === 'poll'
+    ) {
+      let owner: ts.Node | undefined = call.parent;
+      while (owner && !ts.isFunctionLike(owner)) owner = owner.parent;
+      if (
+        owner &&
+        localHelperName(owner) &&
+        isReturnedExpression(call, owner)
+      ) {
+        return !isReturnedPollFactoryUsedAsMatcher(
+          call,
+          sourceFile,
+          expectBindings,
+          framework,
+          rootCallbackStart,
+          visit,
+        );
+      }
     }
-    return !isReturnedPollFactoryUsedAsMatcher(
-      call,
-      sourceFile,
-      expectBindings,
-      framework,
-      rootCallbackStart,
-    );
+    return false;
   });
 }
 
@@ -154,6 +185,7 @@ function isReturnedPollFactoryUsedAsMatcher(
   expectBindings: readonly string[] | undefined,
   framework: Framework | undefined,
   rootCallbackStart: number | undefined,
+  visit: ExecutableTraversal,
 ): boolean {
   if (
     !ts.isPropertyAccessExpression(call.expression) ||
@@ -171,7 +203,7 @@ function isReturnedPollFactoryUsedAsMatcher(
   if (!helperName) return false;
 
   const callSites: ts.CallExpression[] = [];
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -243,9 +275,10 @@ export function assertionCountGuards(
   sourceFile: ts.SourceFile,
   expectBindings?: readonly string[],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
   const guards: ts.CallExpression[] = [];
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -274,10 +307,11 @@ export function assertions(
   bindings: readonly NativeAssertionBinding[] = [],
   expectBindings?: readonly string[],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): Assertion[] {
   const found: Assertion[] = [];
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -302,6 +336,7 @@ export function assertions(
     framework,
     bindings,
     rootCallbackStart,
+    visit,
   )) {
     const matcherName = nodeAssertionName(matcher, bindings);
     if (!matcherName) continue;
@@ -342,67 +377,6 @@ export function assertions(
   }
 
   return found;
-}
-
-export function hasOnlyZeroArgumentMatchers(
-  sourceFile: ts.SourceFile,
-  matcherNames: readonly string[],
-  actualMatches: (actual: ts.Expression) => boolean = () => true,
-  framework?: Framework,
-  bindings?: readonly NativeAssertionBinding[],
-  expectBindings?: readonly string[],
-  rootCallbackStart?: number,
-): boolean {
-  const direct = [
-    ...expectCalls(sourceFile, expectBindings, framework, rootCallbackStart),
-    ...nativeAssertionCalls(sourceFile, framework, bindings, rootCallbackStart),
-  ];
-  const found = assertions(
-    sourceFile,
-    framework,
-    bindings,
-    expectBindings,
-    rootCallbackStart,
-  );
-  return (
-    direct.length > 0 &&
-    direct.length === found.length &&
-    found.every(
-      (assertion) =>
-        !assertion.isNegated &&
-        matcherNames.includes(assertion.matcherName) &&
-        (['assert', 'ok'].includes(assertion.matcherName)
-          ? assertion.matcher.arguments.length === 1
-          : assertion.matcher.arguments.length === 0) &&
-        actualMatches(assertion.actual),
-    )
-  );
-}
-
-export function hasOnlyMatchers(
-  sourceFile: ts.SourceFile,
-  matcherNames: readonly string[],
-  framework?: Framework,
-  bindings?: readonly NativeAssertionBinding[],
-  expectBindings?: readonly string[],
-  rootCallbackStart?: number,
-): boolean {
-  const direct = [
-    ...expectCalls(sourceFile, expectBindings, framework, rootCallbackStart),
-    ...nativeAssertionCalls(sourceFile, framework, bindings, rootCallbackStart),
-  ];
-  const found = assertions(
-    sourceFile,
-    framework,
-    bindings,
-    expectBindings,
-    rootCallbackStart,
-  );
-  return (
-    direct.length > 0 &&
-    direct.length === found.length &&
-    found.every((assertion) => matcherNames.includes(assertion.matcherName))
-  );
 }
 
 export function hasRecognizedAssertionCall(
@@ -451,12 +425,13 @@ export function hasImportedAssertionLikeCall(
   framework: Framework,
   expectBindings?: readonly string[],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): boolean {
   const importedAssertionLikeBindings = assertionLikeImportBindings(
     root.getSourceFile(),
   );
   let found = false;
-  visitExecutableNodes(
+  visit(
     root,
     (node) => {
       if (
@@ -575,7 +550,7 @@ export function expectAssertionForMatcher(
 ): Assertion | undefined {
   if (!ts.isPropertyAccessExpression(matcher.expression)) return undefined;
 
-  let expression = matcher.expression.expression;
+  let expression = unwrapAssertionExpression(matcher.expression.expression);
   let isNegated = false;
   let hasPromiseModifier = false;
   while (ts.isPropertyAccessExpression(expression)) {
@@ -589,7 +564,7 @@ export function expectAssertionForMatcher(
     } else {
       return undefined;
     }
-    expression = expression.expression;
+    expression = unwrapAssertionExpression(expression.expression);
   }
 
   if (!ts.isCallExpression(expression)) return undefined;
@@ -606,6 +581,17 @@ export function expectAssertionForMatcher(
     pollResultKnown: factory.pollResultKnown,
     hasPromiseModifier,
   };
+}
+
+function unwrapAssertionExpression(expression: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isTypeAssertionExpression(expression) ||
+    ts.isNonNullExpression(expression)
+  )
+    expression = expression.expression;
+  return expression;
 }
 
 function expectFactoryCall(
@@ -713,6 +699,13 @@ export function finding(
   message: string,
   remediation: string,
 ): Finding {
+  const context = testCase.analysisContext;
+  const identity = context?.identity;
+  const evidenceOffset = identity
+    ? ts.isSourceFile(node)
+      ? context.callbackStart
+      : node.getStart(node.getSourceFile())
+    : undefined;
   return {
     ruleId,
     classification,
@@ -722,5 +715,8 @@ export function finding(
     line: lineFor(testCase, node),
     message,
     remediation,
+    ...(identity && evidenceOffset !== undefined
+      ? { testId: identity.testId, evidenceOffset }
+      : {}),
   };
 }

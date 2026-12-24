@@ -1,4 +1,12 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolve } from 'node:path';
@@ -52,6 +60,156 @@ async function invoke(args: string[]): Promise<{
 }
 
 describe('ata review', () => {
+  it('preserves an explicit input when the report path is the same file', async () => {
+    const source = "import { test } from 'vitest'; test('example', () => {});";
+    const root = await fixture(source);
+    const input = join(root, 'example.test.ts');
+
+    const result = await invoke(['review', input, '--output', input]);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('Report output conflicts with input');
+    expect(await readFile(input, 'utf8')).toBe(source);
+  });
+
+  it('protects discovered inputs excluded by configuration', async () => {
+    const source = "import { test } from 'vitest'; test('example', () => {});";
+    const root = await fixture(source);
+    const input = join(root, 'example.test.ts');
+    const configPath = await config(root, '{"exclude":["example.test.ts"]}');
+
+    const result = await invoke([
+      'review',
+      root,
+      '--config',
+      configPath,
+      '--output',
+      input,
+    ]);
+
+    expect(result.code).toBe(2);
+    expect(await readFile(input, 'utf8')).toBe(source);
+  });
+
+  it.each(['symbolic', 'hard'] as const)(
+    'protects input through a %s link',
+    async (kind) => {
+      const source =
+        "import { test } from 'vitest'; test('example', () => {});";
+      const root = await fixture(source);
+      const input = join(root, 'example.test.ts');
+      const output = join(root, 'report.json');
+      if (kind === 'symbolic') await symlink(input, output);
+      else await link(input, output);
+
+      const result = await invoke(['review', input, '--output', output]);
+
+      expect(result.code).toBe(2);
+      expect(await readFile(input, 'utf8')).toBe(source);
+      expect(await readFile(output, 'utf8')).toBe(source);
+    },
+  );
+
+  it('protects an explicitly supplied configuration file', async () => {
+    const root = await fixture('');
+    const configPath = await config(root, '{"version":"1"}');
+
+    const result = await invoke([
+      'review',
+      root,
+      '--config',
+      configPath,
+      '--output',
+      configPath,
+    ]);
+
+    expect(result.code).toBe(2);
+    expect(await readFile(configPath, 'utf8')).toBe('{"version":"1"}');
+  });
+
+  it.each([
+    ['--policy', { version: '1', id: 'policy', mode: 'advisory' }],
+    ['--baseline', { version: '1', id: 'baseline', findings: [] }],
+    [
+      '--semantic-report',
+      { version: '1', provider: 'offline', inferences: [] },
+    ],
+    [
+      '--mutation-report',
+      {
+        version: '1',
+        engine: 'stryker',
+        command: 'documented command',
+        threshold: { minimumScore: 90, source: 'config' },
+        result: { totalMutants: 1, killed: 1, survived: 0, score: 100 },
+      },
+    ],
+  ] as const)('protects the supplied %s file', async (option, content) => {
+    const root = await fixture('');
+    const path = join(root, 'evidence.json');
+    const original = JSON.stringify(content);
+    await writeFile(path, original);
+
+    const result = await invoke([
+      'review',
+      root,
+      option,
+      path,
+      '--output',
+      path,
+    ]);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('Report output conflicts with input');
+    expect(await readFile(path, 'utf8')).toBe(original);
+  });
+
+  it('protects an input through a symlinked parent directory', async () => {
+    const source = "test('example', () => {});";
+    const root = await fixture(source);
+    const alias = join(root, 'alias');
+    await symlink(root, alias, 'dir');
+
+    const result = await invoke([
+      'review',
+      join(root, 'example.test.ts'),
+      '--output',
+      join(alias, 'example.test.ts'),
+    ]);
+
+    expect(result.code).toBe(2);
+    expect(await readFile(join(root, 'example.test.ts'), 'utf8')).toBe(source);
+  });
+
+  it('returns 2 for invalid input and output path values', async () => {
+    const root = await fixture('');
+    const input = join(root, 'example.test.ts');
+    const invalidPath = join(root, 'invalid\0path');
+    expect((await invoke(['review', invalidPath])).code).toBe(2);
+    expect(
+      (await invoke(['review', input, '--output', invalidPath])).code,
+    ).toBe(2);
+  });
+
+  it.each(['file', 'directory'] as const)(
+    'preserves an unrelated temporary file when writing to a %s',
+    async (target) => {
+      const root = await fixture('');
+      const output = join(root, 'report');
+      const unrelated = join(root, '.report.tmp');
+      if (target === 'directory') await mkdir(output);
+      else await writeFile(output, 'previous report');
+      await writeFile(unrelated, 'unrelated data');
+
+      const result = await invoke(['review', root, '--output', output]);
+
+      expect(result.code).toBe(target === 'directory' ? 2 : 0);
+      expect(await readFile(unrelated, 'utf8')).toBe('unrelated data');
+      if (target === 'file')
+        expect(await readFile(output, 'utf8')).not.toBe('previous report');
+    },
+  );
+
   it('uses locale-specific default HTML report paths without changing text or JSON output', () => {
     expect(defaultReportOutputPath('html', 'en', '/reports')).toBe(
       '/reports/audit.html',
@@ -94,10 +252,15 @@ describe('ata review', () => {
         tests: classification === 'INVALID' ? [] : [testCase],
         findings: [
           {
-            ruleId: classification === 'INVALID' ? 'PARSER001' : 'UT002',
+            ruleId:
+              classification === 'INVALID'
+                ? 'PARSER001'
+                : classification === 'WEAK'
+                  ? 'UT004'
+                  : 'UT002',
             severity: classification === 'FAKE' ? 'CRITICAL' : 'WARNING',
             classification,
-            confidence: classification === 'WEAK' ? 'MEDIUM' : 'HIGH',
+            confidence: 'HIGH',
             filePath: testCase.filePath,
             line: 1,
             message: 'Finding.',

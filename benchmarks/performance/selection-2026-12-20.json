@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-20T04:48:56.573Z",
+  "environment": {
+    "node": "v26.15.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M5 Pro"
+  },
+  "files": 2000,
+  "changed": 100,
+  "repetitions": 5,
+  "samples": [
+    {
+      "scanFirstMs": 140.92,
+      "selectFirstMs": 46.55,
+      "includesMs": 0.16,
+      "setMs": 0.06
+    },
+    {
+      "scanFirstMs": 47.65,
+      "selectFirstMs": 45.7,
+      "includesMs": 0.18,
+      "setMs": 0.05
+    },
+    {
+      "scanFirstMs": 47.03,
+      "selectFirstMs": 46.2,
+      "includesMs": 0.24,
+      "setMs": 0.04
+    },
+    {
+      "scanFirstMs": 45.71,
+      "selectFirstMs": 45.52,
+      "includesMs": 0.13,
+      "setMs": 0.04
+    },
+    {
+      "scanFirstMs": 45.69,
+      "selectFirstMs": 72.13,
+      "includesMs": 0.37,
+      "setMs": 0.05
+    }
+  ]
+}

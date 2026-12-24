@@ -1,35 +1,31 @@
 import * as ts from 'typescript';
-import { visitExecutableNodes } from './ast-traversal.js';
+import type { ExecutableTraversal } from './ast-traversal.js';
+import type { TestAnalysis } from './test-analysis.js';
+import { catchesAssertion, isConsoleLoggingStatement } from './source-flow.js';
 import { isShadowedBeforeScope } from '../core/scope-analysis.js';
 import type { Finding, TestCase } from '../core/types.js';
 import {
-  assertions,
   finding,
   hasImportedAssertionLikeCall,
   hasRecognizedMatcherAssertion,
-  hasOnlyZeroArgumentMatchers,
   expectAssertionForMatcher,
-  sourceFileFor,
 } from './utils.js';
 
-export function evaluateE2eRules(testCase: TestCase): Finding[] {
+export function evaluateE2eRules(
+  testCase: TestCase,
+  analysis: TestAnalysis,
+): Finding[] {
   if (testCase.type !== 'e2e') return [];
 
-  const sourceFile = sourceFileFor(testCase);
+  const { sourceFile, visit } = analysis;
   const findings: Finding[] = [];
   const expectBindings = testCase.expectBindings;
   const rootCallbackStart = testCase.analysisContext?.callbackStart;
-  const testAssertions = assertions(
-    sourceFile,
-    testCase.framework,
-    testCase.nativeAssertionBindings,
-    expectBindings,
-    rootCallbackStart,
-  );
+  const testAssertions = analysis.assertions;
 
   if (testAssertions.length === 0) {
     const possibleAssertion =
-      visitExecutableNodes(sourceFile, () => {}, {
+      visit(sourceFile, () => {}, {
         expectBindings,
         framework: testCase.framework,
         rootCallbackStart,
@@ -45,6 +41,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
         testCase.framework,
         expectBindings,
         rootCallbackStart,
+        visit,
       );
     findings.push(
       finding(
@@ -82,17 +79,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     );
   }
 
-  if (
-    hasOnlyZeroArgumentMatchers(
-      sourceFile,
-      ['toBeVisible'],
-      undefined,
-      testCase.framework,
-      testCase.nativeAssertionBindings,
-      expectBindings,
-      rootCallbackStart,
-    )
-  ) {
+  if (analysis.hasOnlyZeroArgumentMatchers(['toBeVisible'])) {
     findings.push(
       finding(
         testCase,
@@ -107,7 +94,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     );
   }
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (isUnstableSelectorCall(node)) {
@@ -138,13 +125,24 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
             tryStatement.tryBlock,
             expectBindings,
             testCase.framework,
+            visit,
           )
         ) {
           return;
         }
 
         const swallowsAssertion = testAssertions.some((assertion) =>
-          isDescendantOf(assertion.matcher, tryStatement.tryBlock),
+          catchesAssertion(
+            assertion.matcher,
+            node,
+            assertion.hasPromiseModifier ||
+              assertion.isPolled ||
+              isPlaywrightMatcher(
+                assertion.matcher,
+                expectBindings,
+                testCase.framework,
+              ),
+          ),
         );
         if (swallowsAssertion) {
           findings.push(
@@ -210,7 +208,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
         }
       }
 
-      if (isUnawaitedPageAction(node, testCase)) {
+      if (isUnawaitedPageAction(node, testCase, visit)) {
         findings.push(
           finding(
             testCase,
@@ -247,7 +245,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     );
   }
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (!isNumericPageWait(node)) return;
@@ -558,6 +556,7 @@ function isDirectUnawaitedExpression(node: ts.Node): boolean {
 function isUnawaitedPageAction(
   node: ts.Node,
   testCase: TestCase,
+  visit: ExecutableTraversal,
 ): node is ts.CallExpression {
   if (
     !ts.isCallExpression(node) ||
@@ -570,13 +569,15 @@ function isUnawaitedPageAction(
     return false;
   }
   return (
-    isDirectUnawaitedExpression(node) || isAssignedAndUnused(node, testCase)
+    isDirectUnawaitedExpression(node) ||
+    isAssignedAndUnused(node, testCase, visit)
   );
 }
 
 function isAssignedAndUnused(
   action: ts.CallExpression,
   testCase: TestCase,
+  visit: ExecutableTraversal,
 ): boolean {
   let current: ts.Expression = action;
   while (ts.isParenthesizedExpression(current.parent)) {
@@ -597,7 +598,7 @@ function isAssignedAndUnused(
   const declarationName = declaration.name;
   const localName = declarationName.text;
   let referenced = false;
-  visitExecutableNodes(
+  visit(
     action.getSourceFile(),
     (node) => {
       if (referenced) return;
@@ -691,11 +692,12 @@ function isPageRooted(expression: ts.Expression): boolean {
 
 function containsPlaywrightCall(
   block: ts.Block,
-  expectBindings?: readonly string[],
-  framework: TestCase['framework'] = 'unknown',
+  expectBindings: readonly string[] | undefined,
+  framework: TestCase['framework'],
+  visit: ExecutableTraversal,
 ): boolean {
   let found = false;
-  visitExecutableNodes(
+  visit(
     block,
     (node) => {
       if (
@@ -712,34 +714,8 @@ function containsPlaywrightCall(
   return found;
 }
 
-function isConsoleLoggingStatement(statement: ts.Statement): boolean {
-  if (
-    !ts.isExpressionStatement(statement) ||
-    !ts.isCallExpression(statement.expression) ||
-    !ts.isPropertyAccessExpression(statement.expression.expression) ||
-    !ts.isIdentifier(statement.expression.expression.expression)
-  ) {
-    return false;
-  }
-  return (
-    statement.expression.expression.expression.text === 'console' &&
-    ['debug', 'error', 'info', 'log', 'warn'].includes(
-      statement.expression.expression.name.text,
-    )
-  );
-}
-
-function isDescendantOf(node: ts.Node, ancestor: ts.Node): boolean {
-  let current: ts.Node | undefined = node;
-  while (current) {
-    if (current === ancestor) return true;
-    current = current.parent;
-  }
-  return false;
-}
-
 function isEmptyUiAssertion(
-  assertion: ReturnType<typeof assertions>[number],
+  assertion: TestAnalysis['assertions'][number],
 ): boolean {
   if (assertion.isNegated) return false;
 

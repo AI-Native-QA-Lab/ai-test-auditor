@@ -1,39 +1,34 @@
 import * as ts from 'typescript';
-import { visitExecutableNodes } from './ast-traversal.js';
-import type { Finding, TestCase } from '../core/types.js';
+import type { TestAnalysis } from './test-analysis.js';
 import {
-  assertions,
-  expectCalls,
-  finding,
-  hasOnlyZeroArgumentMatchers,
-  nativeAssertionCalls,
-  sourceFileFor,
-} from './utils.js';
+  finallyMayOverrideFailure,
+  isConsoleLoggingStatement,
+  isLocallyReachable,
+} from './source-flow.js';
+import {
+  hasPotentialWriteInScope,
+  hasPropertyWriteBefore,
+  isShadowedAtNode,
+  isShadowedBeforeScope,
+} from '../core/scope-analysis.js';
+import type { Finding, TestCase } from '../core/types.js';
+import { finding } from './utils.js';
 
-export function evaluateApiRules(testCase: TestCase): Finding[] {
+export function evaluateApiRules(
+  testCase: TestCase,
+  analysis: TestAnalysis,
+): Finding[] {
   if (testCase.type !== 'api') return [];
 
-  const sourceFile = sourceFileFor(testCase);
-  const nativeBindings = testCase.nativeAssertionBindings ?? [];
+  const { sourceFile, visit } = analysis;
   const expectBindings = testCase.expectBindings;
   const rootCallbackStart = testCase.analysisContext?.callbackStart;
-  const testAssertions = assertions(
-    sourceFile,
-    testCase.framework,
-    nativeBindings,
-    expectBindings,
-    rootCallbackStart,
-  );
+  const testAssertions = analysis.assertions;
   const findings: Finding[] = [];
   if (
-    hasOnlyZeroArgumentMatchers(
-      sourceFile,
+    analysis.hasOnlyZeroArgumentMatchers(
       ['toBeDefined', 'toBeTruthy', 'assert', 'ok'],
       isResponseBody,
-      testCase.framework,
-      nativeBindings,
-      expectBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -51,14 +46,9 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
   }
 
   if (
-    hasOnlyZeroArgumentMatchers(
-      sourceFile,
+    analysis.hasOnlyZeroArgumentMatchers(
       ['toBeDefined', 'toBeTruthy', 'assert', 'ok'],
       isResponseObject,
-      testCase.framework,
-      nativeBindings,
-      expectBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -81,8 +71,7 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
 
   if (
     hasOnlyApiAssertions(
-      sourceFile,
-      testAssertions,
+      analysis,
       (assertion) =>
         isResponseBodyOrData(assertion.actual) &&
         !assertion.isNegated &&
@@ -96,10 +85,6 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
         ].includes(assertion.matcherName) &&
         Boolean(assertion.expected) &&
         isRequestLike(assertion.expected!),
-      expectBindings,
-      testCase.framework,
-      nativeBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -122,17 +107,12 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
 
   if (
     hasOnlyApiAssertions(
-      sourceFile,
-      testAssertions,
+      analysis,
       (assertion) =>
         isResponseBodyOrData(assertion.actual) &&
         !assertion.isNegated &&
         assertion.matcherName === 'toHaveProperty' &&
         assertion.matcher.arguments.length === 1,
-      expectBindings,
-      testCase.framework,
-      nativeBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -154,14 +134,9 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
   }
 
   if (
-    hasOnlyZeroArgumentMatchers(
-      sourceFile,
+    analysis.hasOnlyZeroArgumentMatchers(
       ['toBeDefined', 'toBeTruthy', 'assert', 'ok'],
       isResponseHeaders,
-      testCase.framework,
-      nativeBindings,
-      expectBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -184,8 +159,7 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
 
   if (
     hasOnlyApiAssertions(
-      sourceFile,
-      testAssertions,
+      analysis,
       (assertion) =>
         isContentTypeExpression(assertion.actual) &&
         [
@@ -201,10 +175,6 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
           'partialDeepStrictEqual',
           'match',
         ].includes(assertion.matcherName),
-      expectBindings,
-      testCase.framework,
-      nativeBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -227,8 +197,7 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
 
   if (
     hasOnlyApiAssertions(
-      sourceFile,
-      testAssertions,
+      analysis,
       (assertion) =>
         isResponseRequestMetadata(assertion.actual) &&
         [
@@ -244,10 +213,6 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
           'partialDeepStrictEqual',
           'match',
         ].includes(assertion.matcherName),
-      expectBindings,
-      testCase.framework,
-      nativeBindings,
-      rootCallbackStart,
     )
   ) {
     findings.push(
@@ -268,17 +233,7 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
     );
   }
 
-  if (
-    hasOnlyApiAssertions(
-      sourceFile,
-      testAssertions,
-      isEmptyResponseAssertion,
-      expectBindings,
-      testCase.framework,
-      nativeBindings,
-      rootCallbackStart,
-    )
-  ) {
+  if (hasOnlyApiAssertions(analysis, isEmptyResponseAssertion)) {
     findings.push(
       finding(
         testCase,
@@ -297,7 +252,7 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
     );
   }
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (!ts.isCatchClause(node)) return;
@@ -308,11 +263,8 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
       if (
         !onlyLogs ||
         !ts.isTryStatement(tryStatement) ||
-        !containsRequestCall(
-          tryStatement.tryBlock,
-          expectBindings,
-          testCase.framework,
-        )
+        finallyMayOverrideFailure(tryStatement) ||
+        !containsAwaitedRequest(tryStatement.tryBlock, testCase)
       ) {
         return;
       }
@@ -325,7 +277,7 @@ export function evaluateApiRules(testCase: TestCase): Finding[] {
           'FAKE',
           'CRITICAL',
           'HIGH',
-          'API010 catches an API request error and leaves the test passing. Static analysis cannot determine whether the request failure was expected.',
+          'API010 discards an awaited API request failure in an empty or console-only catch. Static analysis cannot determine whether the failure was expected.',
           'Assert the expected error or rethrow the request failure so an unexpected API error can fail the test.',
         ),
       );
@@ -434,7 +386,7 @@ function isResponseRequestMetadata(expression: ts.Expression): boolean {
 }
 
 function isEmptyResponseAssertion(
-  assertion: ReturnType<typeof assertions>[number],
+  assertion: TestAnalysis['assertions'][number],
 ): boolean {
   if (assertion.isNegated) return false;
 
@@ -479,26 +431,11 @@ function isNumericZero(expression: ts.Expression): boolean {
 }
 
 function hasOnlyApiAssertions(
-  sourceFile: ts.SourceFile,
-  testAssertions: ReturnType<typeof assertions>,
-  predicate: (assertion: ReturnType<typeof assertions>[number]) => boolean,
-  expectBindings?: readonly string[],
-  framework: TestCase['framework'] = 'unknown',
-  nativeBindings: TestCase['nativeAssertionBindings'] = [],
-  rootCallbackStart?: number,
+  analysis: TestAnalysis,
+  predicate: (assertion: TestAnalysis['assertions'][number]) => boolean,
 ): boolean {
   return (
-    testAssertions.length > 0 &&
-    expectCalls(sourceFile, expectBindings, framework, rootCallbackStart)
-      .length +
-      nativeAssertionCalls(
-        sourceFile,
-        framework,
-        nativeBindings,
-        rootCallbackStart,
-      ).length ===
-      testAssertions.length &&
-    testAssertions.every(predicate)
+    analysis.hasCompleteAssertions() && analysis.assertions.every(predicate)
   );
 }
 
@@ -510,44 +447,120 @@ function weakRemediation(detail: string): string {
   return `${detail} Static analysis cannot judge all meaningful API outcomes.`;
 }
 
-function containsRequestCall(
-  block: ts.Block,
-  expectBindings?: readonly string[],
-  framework: TestCase['framework'] = 'unknown',
-): boolean {
+function containsAwaitedRequest(block: ts.Block, testCase: TestCase): boolean {
   let found = false;
-  visitExecutableNodes(
-    block,
-    (node) => {
-      if (
-        !ts.isCallExpression(node) ||
-        !ts.isPropertyAccessExpression(node.expression) ||
-        !ts.isIdentifier(node.expression.expression)
+  function visit(node: ts.Node): void {
+    if (found || ts.isFunctionLike(node) || ts.isTryStatement(node)) return;
+    if (ts.isAwaitExpression(node)) {
+      let expression: ts.Expression = node.expression;
+      while (
+        ts.isParenthesizedExpression(expression) ||
+        ts.isAsExpression(expression) ||
+        ts.isNonNullExpression(expression) ||
+        ts.isTypeAssertionExpression(expression)
       ) {
+        expression = expression.expression;
+      }
+      if (
+        ts.isCallExpression(expression) &&
+        isLocallyReachable(node, block) &&
+        isSupportedRequest(expression, testCase)
+      ) {
+        found = true;
         return;
       }
-      if (node.expression.expression.text === 'request') found = true;
-    },
-    { expectBindings, framework },
-  );
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(block);
   return found;
 }
 
-function isConsoleLoggingStatement(statement: ts.Statement): boolean {
+function isSupportedRequest(
+  call: ts.CallExpression,
+  testCase: TestCase,
+): boolean {
   if (
-    !ts.isExpressionStatement(statement) ||
-    !ts.isCallExpression(statement.expression)
+    call.questionDotToken ||
+    !ts.isPropertyAccessExpression(call.expression) ||
+    call.expression.questionDotToken ||
+    !ts.isIdentifier(call.expression.expression)
   ) {
     return false;
   }
-
-  const expression = statement.expression.expression;
-  return (
-    ts.isPropertyAccessExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    expression.expression.text === 'console' &&
-    ['debug', 'error', 'info', 'log', 'warn'].includes(expression.name.text)
+  const receiver = call.expression.expression;
+  const method = call.expression.name.text;
+  const source = receiver.getSourceFile();
+  const axiosImport = source.statements.find(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      statement.moduleSpecifier.text === 'axios' &&
+      !statement.importClause?.isTypeOnly &&
+      statement.importClause?.name?.text === receiver.text,
   );
+  if (axiosImport) {
+    return (
+      [
+        'get',
+        'post',
+        'put',
+        'patch',
+        'delete',
+        'head',
+        'options',
+        'request',
+      ].includes(method) &&
+      !isShadowedAtNode(receiver, receiver.text) &&
+      !hasPotentialWriteInScope(source, receiver.text, axiosImport, receiver) &&
+      !hasPropertyWriteBefore(source, receiver.text, method, receiver)
+    );
+  }
+
+  if (
+    !testCase.analysisContext?.playwrightRequestFixture ||
+    !['get', 'post', 'put', 'patch', 'delete', 'head', 'fetch'].includes(method)
+  ) {
+    return false;
+  }
+  let parent: ts.Node | undefined = receiver.parent;
+  while (parent && !ts.isSourceFile(parent)) {
+    if (
+      ts.isFunctionLike(parent) &&
+      parent.getStart(source) === testCase.analysisContext?.callbackStart &&
+      'body' in parent &&
+      parent.body &&
+      ts.isBlock(parent.body)
+    ) {
+      const parameter = parent.parameters[0];
+      if (!parameter || !ts.isObjectBindingPattern(parameter.name))
+        return false;
+      const boundRequest = parameter.name.elements.some((element) => {
+        const property = element.propertyName ?? element.name;
+        return (
+          !element.dotDotDotToken &&
+          !element.initializer &&
+          ts.isIdentifier(element.name) &&
+          element.name.text === receiver.text &&
+          (ts.isIdentifier(property) || ts.isStringLiteral(property)) &&
+          property.text === 'request'
+        );
+      });
+      return (
+        boundRequest &&
+        !isShadowedBeforeScope(receiver, receiver.text, parent) &&
+        !hasPotentialWriteInScope(
+          parent.body,
+          receiver.text,
+          parent,
+          receiver,
+        ) &&
+        !hasPropertyWriteBefore(parent.body, receiver.text, method, receiver)
+      );
+    }
+    parent = parent.parent;
+  }
+  return false;
 }
 
 function isResponseStatus(expression: ts.Expression): boolean {

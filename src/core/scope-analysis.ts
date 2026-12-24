@@ -219,7 +219,7 @@ export function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
 }
 
 export function hasPotentialWriteInScope(
-  scope: ts.Block | ts.SourceFile,
+  scope: ts.Block | ts.SourceFile | ts.Expression,
   localName: string,
   resolvedCallback: ts.Node,
   beforeNode?: ts.Node,
@@ -499,4 +499,55 @@ function bindingNameContains(
       ? bindingNameContains(element.name, localName)
       : false,
   );
+}
+
+export function hasPropertyWriteBefore(
+  scope: ts.Block | ts.SourceFile,
+  receiver: string,
+  method: string,
+  before: ts.Node,
+): boolean {
+  let found = false;
+  function visit(node: ts.Node): void {
+    if (found || node.getStart() >= before.getStart()) return;
+    let target: ts.Expression | undefined;
+    if (
+      ts.isBinaryExpression(node) &&
+      isAssignmentOperator(node.operatorToken.kind)
+    ) {
+      target = node.left;
+    } else if (ts.isDeleteExpression(node)) {
+      target = node.expression;
+    } else if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken ||
+        node.operator === ts.SyntaxKind.MinusMinusToken)
+    )
+      target = node.operand;
+    if (
+      target &&
+      (ts.isPropertyAccessExpression(target) ||
+        ts.isElementAccessExpression(target))
+    ) {
+      const base = target.expression;
+      const property = ts.isPropertyAccessExpression(target)
+        ? target.name
+        : target.argumentExpression;
+      if (
+        ts.isIdentifier(base) &&
+        base.text === receiver &&
+        !isShadowedBeforeScope(base, receiver, scope) &&
+        (property === undefined ||
+          (!ts.isIdentifier(property) && !ts.isStringLiteralLike(property)) ||
+          property.text === method ||
+          (ts.isIdentifier(property) && ts.isElementAccessExpression(target)))
+      ) {
+        found = true;
+        return;
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(scope);
+  return found;
 }
