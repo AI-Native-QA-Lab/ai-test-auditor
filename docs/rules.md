@@ -48,6 +48,7 @@ Rule findings are local syntactic evidence with confidence matched to the patter
 - Rules inspect extracted test callbacks and bounded, statically reachable code only; they never inspect execution results.
 - Literal-false `while` bodies and `for` bodies/incrementors are excluded. A `for` initializer and the first `do...while` body remain reachable.
 - A local helper's callback parameter invocation must be statically reachable before it counts as definite or uncertain callback execution evidence; calls after `return`/`throw` and inside literal-false branches are excluded.
+- A visible write to a helper callback parameter before its invocation leaves the original callback's execution uncertain (WEAK). Writes after the invocation and writes to a shadowing binding do not invalidate earlier evidence.
 - `API001` and `E2E002` require the limited matcher to be the sole recognized assertion target.
 - `E2E004` fires only for a literal numeric delay; variables are not flagged.
 - `UT004`, `API002`, and `E2E003` require every recognized assertion to use the narrow existence/visibility pattern. `.not`, bare expects, and mixed assertions suppress the hint; `.resolves`, `.rejects`, and a statically unwrapped `expect.poll` retain the underlying matcher meaning.

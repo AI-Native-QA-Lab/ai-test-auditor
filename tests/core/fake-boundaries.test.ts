@@ -37,6 +37,25 @@ it.each([
 });
 
 it.each([
+  'function invoke(cb) { cb = () => {}; cb(); }',
+  'function invoke(cb) { ({ cb } = replacement); cb(); }',
+  'function invoke(cb) { if (replace) cb = other; cb(); }',
+])('keeps a rewritten helper callback uncertain: %s', (helper) => {
+  const body = `${helper} invoke(() => { expect(1).toBe(1); });`;
+  expect(classifications(body, 'UT002')).not.toContain('FAKE');
+  expect(classifications(body, 'UT001')).toEqual(['WEAK']);
+});
+
+it.each([
+  'function invoke(cb) { cb(); cb = other; }',
+  'function invoke(cb) { { let cb; cb = other; } cb(); }',
+])('preserves a helper callback before unrelated writes: %s', (helper) => {
+  expect(
+    classifications(`${helper} invoke(() => { expect(1).toBe(1); });`, 'UT002'),
+  ).toEqual(['FAKE']);
+});
+
+it.each([
   ['expect(1).toBe(1);', 'UT002', ['FAKE']],
   ['expect(1).toBeGreaterThan(1);', 'UT002', []],
   ['expect(1).not.toBe(1);', 'UT002', []],
