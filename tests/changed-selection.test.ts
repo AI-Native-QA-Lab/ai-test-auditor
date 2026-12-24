@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -36,6 +36,25 @@ async function repository(): Promise<string> {
 }
 
 describe('changed-file selection', () => {
+  it('protects an unchanged test file excluded by changed-file selection', async () => {
+    const root = await repository();
+    const unchanged = join(root, 'tracked.test.ts');
+    let stderr = '';
+    const code = await runCli(
+      ['review', root, '--changed-since', 'HEAD', '--output', unchanged],
+      {
+        stdout: () => undefined,
+        stderr: (text) => {
+          stderr += text;
+        },
+      },
+    );
+
+    expect(code).toBe(2);
+    expect(stderr).toContain('Report output conflicts with input');
+    expect(await readFile(unchanged, 'utf8')).toBe(testSource);
+  });
+
   it('includes staged, unstaged, and untracked current files but excludes ignored and deleted files', async () => {
     const root = await repository();
     await writeFile(
@@ -108,6 +127,29 @@ describe('changed-file selection', () => {
     const selection = await selectChangedFiles(nested, 'HEAD');
 
     expect(selection.files).toEqual([join(nested, 'changed.test.ts')]);
+  });
+
+  it('keeps ignored directories and files outside a nested review out of selection', async () => {
+    const root = await repository();
+    const nested = join(root, 'tests');
+    const generated = join(nested, 'dist');
+    await mkdir(generated, { recursive: true });
+    await writeFile(join(nested, 'inside.test.ts'), testSource);
+    await writeFile(join(generated, 'generated.test.ts'), testSource);
+    await run('git', ['-C', root, 'add', '-f', 'tests']);
+    await run('git', ['-C', root, 'commit', '-qm', 'add nested files']);
+    await writeFile(
+      join(nested, 'inside.test.ts'),
+      `${testSource}// changed\n`,
+    );
+    await writeFile(
+      join(generated, 'generated.test.ts'),
+      `${testSource}// changed\n`,
+    );
+    await writeFile(join(root, 'tracked.test.ts'), `${testSource}// changed\n`);
+
+    const result = await auditPath(nested, { changedSince: 'HEAD' });
+    expect(result.selection?.files).toEqual([join(nested, 'inside.test.ts')]);
   });
 
   it('turns an invalid ref into a controlled CLI input error', async () => {

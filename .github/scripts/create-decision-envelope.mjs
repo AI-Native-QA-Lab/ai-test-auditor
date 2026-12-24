@@ -33,9 +33,16 @@ async function main() {
   ) {
     throw new Error('Audit JSON must contain tests, findings, and summary.');
   }
+  if (
+    audit.schemaVersion !== undefined &&
+    audit.schemaVersion !== '1' &&
+    audit.schemaVersion !== '2'
+  ) {
+    throw new Error('Audit JSON has an unsupported schema version.');
+  }
 
   const envelope = {
-    version: '1',
+    version: audit.schemaVersion === '2' ? '2' : '1',
     audit: {
       tests: audit.tests,
       findings: audit.findings,

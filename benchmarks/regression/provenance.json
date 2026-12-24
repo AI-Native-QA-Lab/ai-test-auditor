@@ -1,0 +1,87 @@
+{
+  "reg-jest-parameterized": {
+    "origin": "tests/core/extractor.test.ts",
+    "category": "compatibility",
+    "rationale": "Jest parameterized registration and structural equality"
+  },
+  "reg-vitest-conditional-registration": {
+    "origin": "tests/core/extractor.test.ts",
+    "category": "false-positive",
+    "rationale": "Conditional registration with a meaningful assertion"
+  },
+  "reg-node-native-identity": {
+    "origin": "tests/core/fake-boundaries.test.ts",
+    "category": "compatibility",
+    "rationale": "Native Node assertion binding and identical expressions"
+  },
+  "reg-node-anonymous-literal": {
+    "origin": "tests/core/node-test-registration.test.ts",
+    "category": "false-negative",
+    "rationale": "Anonymous Node callback with a native assertion"
+  },
+  "reg-api-fixture-catch": {
+    "origin": "tests/core/api010.test.ts",
+    "category": "false-negative",
+    "rationale": "Awaited Playwright request fixture with an empty catch"
+  },
+  "reg-api-ordinary-object": {
+    "origin": "tests/core/api010.test.ts",
+    "category": "false-positive",
+    "rationale": "An ordinary object named request is not a supported API client"
+  },
+  "reg-page-object": {
+    "origin": "tests/core/rule-engine.test.ts",
+    "category": "false-positive",
+    "rationale": "Page object with a separate observable assertion and stable role locator"
+  },
+  "reg-locator-alias": {
+    "origin": "tests/core/rule-engine.test.ts",
+    "category": "false-negative",
+    "rationale": "Page-derived locator alias preserves selector evidence"
+  },
+  "reg-local-helper": {
+    "origin": "tests/core/local-helper-reachability.test.ts",
+    "category": "false-negative",
+    "rationale": "A called same-scope helper contributes assertion evidence"
+  },
+  "reg-imported-helper": {
+    "origin": "tests/core/test-analysis-facts.test.ts",
+    "category": "compatibility",
+    "rationale": "Imported helper behavior remains uncertain"
+  },
+  "reg-conditional-assertion": {
+    "origin": "tests/core/fake-boundaries.test.ts",
+    "category": "compatibility",
+    "rationale": "Conditional and unconditional Playwright assertions remain distinct"
+  },
+  "reg-awaited-promise": {
+    "origin": "tests/core/test-analysis-facts.test.ts",
+    "category": "false-negative",
+    "rationale": "An awaited known promise chain contributes assertion evidence"
+  },
+  "reg-fixture-request": {
+    "origin": "tests/core/api010.test.ts",
+    "category": "false-positive",
+    "rationale": "Awaited fixture use with a stable locator and observable assertion"
+  },
+  "reg-unreachable-catch": {
+    "origin": "tests/core/fake-boundaries.test.ts",
+    "category": "false-positive",
+    "rationale": "Unreachable assertions cannot establish a swallowed failure"
+  },
+  "reg-unawaited-promise-catch": {
+    "origin": "tests/core/fake-boundaries.test.ts",
+    "category": "false-positive",
+    "rationale": "An unawaited asynchronous matcher cannot establish synchronous catch evidence"
+  },
+  "reg-shared-assertion": {
+    "origin": "tests/reproductions/ownership.mjs",
+    "category": "compatibility",
+    "rationale": "Two tests call a shared assertion helper without a deterministic finding"
+  },
+  "reg-shared-fake-assertion": {
+    "origin": "tests/core/benchmark-ownership.test.ts",
+    "category": "compatibility",
+    "rationale": "Two test registrations own the same deterministic assertion in a local helper"
+  }
+}

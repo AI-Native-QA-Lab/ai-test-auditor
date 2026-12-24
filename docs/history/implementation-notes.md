@@ -334,3 +334,73 @@ GitHub 上 `naodeng/ai-test-auditor` 和 `AI-Native-QA-Lab/ai-test-auditor` 的�
 
 验证使用隔离副本，Node.js 26 下测试 23 个文件、385 项通过，lint、typecheck、format:check、build、benchmark 和 git diff --check 通过。普通 review benchmarks 预期退出 1。353 个本地 Markdown 链接无缺失，31 项任务的双语元数据、依赖无环、阶段与 Epic 归属通过检查。Node.js 20 和远端 CI 为 NOT_RUN。
 身份设计同时评审共享证据的归属、去重和评分影响。发布例外须记录场景、缓解、负责人和到期时间。本轮 Project 卡片修订尚未同步。
+
+## 2026-12-19 v1.2.2 首批实施
+
+已在本地实施 TASK-004 至 TASK-009、TASK-012，并完成 TASK-001 的复现与明确场景回归。报告写入先检查输入、已发现测试及显式配置、策略、基线和证据文件的路径与文件系统别名，再通过同目录独占临时文件写入和重命名。预期文件系统错误返回 2，意外错误继续传播。API010 仅报告有静态接收者与 await 证据的请求吞错；规则目录声明合法结果组合，分析器、快照和 Benchmark 共用目录。Audit 与 decision 共用分类与汇总公式。
+
+先以聚焦测试观察报告覆盖、非法结果、API010 误报及读取错误的 RED，再运行对应的 `npm exec -- vitest run tests/cli.test.ts tests/core/api010.test.ts tests/core/audit-input-errors.test.ts tests/core/decision.test.ts tests/core/benchmark.test.ts` 验证 GREEN。另以 `tests/core/report-write-errors.test.ts` 和 `tests/cli.test.ts` 观察意外写入错误及含空字节路径的 RED，修复后重跑通过。汇总重构先观察缺少模块的 RED，再以 `tests/core/summary.test.ts` 验证 GREEN。
+
+`npm run build` 后运行 `node tests/reproductions/ownership.mjs`：同行 WEAK 的 review/decision/gate 为 0/2/2，文件级及共享 helper 为 1/2/2；命名回调与嵌套套件为 1/0/1。交换同一行的 helper 函数体后，v1 快照仍完全相同而真实归属不同。脚本预期退出 1。上述源码仅由静态分析器读取。
+
+TASK-002 的[中英文身份契约草案](../test-identity.md)提出显式 opt-in v2、按注册位置生成 ID、逐 owner 记录证据和迁移矩阵，待独立审批。TASK-031 仍阻塞；未批准 v1.2.2 发布例外，须记录负责人、缓解与到期时间或调整计划。TASK-003 未实现。
+
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张刷新核对 TASK-001、002、004 至 009、012、031 的进度与证据。完成状态仅指本地验证，改动尚未提交或发布；002 和 031 标记阻塞。远端 CI 和 Node.js 20 未运行。
+
+## 2026-12-20 FAKE 规则复核与 AST 复用
+
+本地完成 TASK-010、TASK-013 和 TASK-014。逐条复核 FAKE 所需证据，收紧相等断言、catch/finally、直接丢弃的 expect、零计数 guard 和请求吞错等判断。补充不可达分支、遮蔽、方法替换、异步等待和跨框架注册的正反回归。规则决策记录于双语 FAKE 复核文档。
+
+先运行 `npm exec -- vitest run tests/core/fake-boundaries.test.ts tests/core/api010.test.ts --reporter=dot`，观察到 24 项预期失败。修复后聚焦回归通过。AST 复用与逐文件评估分别通过 `tests/core/parsed-source-reuse.test.ts` 和 `tests/core/file-analysis-lifetime.test.ts` 观察 RED，再实现并验证 GREEN。语料回归比较复用和重新解析时的完整公开结果，内部 AST 不进入序列化输出。
+
+使用 `npm run build` 和 `node benchmarks/performance/run.mjs --repetitions 1 --timeout-ms 300000 --output benchmarks/performance/after-ast-reuse-2026-12-20.json` 复测 16 组负载。全部通过，每文件一次主 AST 创建。基线与复测的耗时和峰值内存见双语性能文档。复测还包含基线之后的可达性修正，单次数据无法估计波动或单独归因于 AST 复用。
+
+TASK-011 已形成覆盖 31 个目录 ID 的双语适用范围草案，待评审并记录延期或获批变更决定。现有默认行为保持不变。TASK-002 的身份契约仍待独立审批，TASK-031 的 v1 归属歧义仍阻塞发布决策。
+
+本轮 `npm test` 通过 35 个文件、502 项。lint、typecheck、build、benchmark 和 `git diff --check` 通过。全仓格式检查初次发现基线 JSON 和 Skill 示例排版问题，已整理并重新检查。普通 review benchmarks 退出 1，结果为 44 个回调、12 个 FAKE、16 个 WEAK、16 个 UNASSESSED、0 个 INVALID。Node.js 20 和远端 CI 为 NOT_RUN。改动仅在本地，尚未提交或发布。
+
+## 2026-12-21 分析复用、发现范围与回归语料
+
+本地完成 TASK-015 至 TASK-018、TASK-020、TASK-021 和 TASK-023。测试级遍历与断言事实仅在当前评估中缓存。遍历、回调执行和本地 Helper 可达性分离。变更文件成员判断改用 Set，临时 Git 仓库测量后保留原扫描顺序。识别为 Node 框架的文件支持仅回调、Options、命名和空名称注册，未知包装函数保持未识别。
+
+聚焦测试先观察到缓存重复遍历、筛选重复查找、Node 注册及提取范围的预期失败。修复后对应测试通过。TASK-015 的 16 组负载记录单次耗时、峰值 RSS 和遍历次数。TASK-015 和 TASK-016 各有 36 组语料与类型的完整输出比较，结果与各自之前的构建一致。单次测量不足以估计波动，详见[性能记录](../zh/performance-baseline.md)。
+
+按路径审计新增可选 `scope` 元数据，区分发现、筛选、解析、候选注册、提取回调和诊断数量。参数化运行实例不展开。严格 JSON 消费方需允许新增字段，Decision 投影仍使用原有白名单。聚焦回归覆盖空目录、筛选、未解析回调、多条 Parser 诊断与退出码。该元数据不改变 Finding、评分或门禁输入。
+
+Benchmark 扩至 42 组，31 个规则 ID 均有正反样例。新增 16 个带来源记录的合成回归用例。最初将无效 Parser 样例命名为测试文件，导致普通目录审计返回 2。修复后使用显式 `*.fixture.ts` 路径供 Benchmark 读取，普通审计仍按支持的测试文件名扫描。样例源码从未执行。
+
+TASK-011 复核 31 个目录 ID 的适用矩阵。TASK-019 延期自动 API 推断，保留现有默认行为和显式类型覆盖。路由回归覆盖请求 Fixture、同名普通对象、混合框架和 Parser 诊断。身份契约仍待 TASK-002 独立审批，TASK-031 和 TASK-003 尚未实施。
+
+本地 Node.js 26.15.1 下，`npm test` 通过 45 个文件、519 项，lint、typecheck、format:check、build、benchmark 42/42 和 `git diff --check` 通过。普通 `review benchmarks` 返回预期的 1，提取 74 个回调，报告 23 个 FAKE、29 个 WEAK、22 个 UNASSESSED 和 0 个 INVALID。双语 31 项任务元数据及依赖无环检查通过。Node.js 20 和远端 CI 为 NOT_RUN。
+
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张刷新核对 TASK-011、015、016、017、018、019、020、021 和 023。卡片中的完成状态指本地验证，改动尚未提交或发布。
+
+## 2026-12-23 Epic 状态与证据同步
+
+已在 [GitHub Project](https://github.com/users/naodeng/projects/3) 更新并逐张重新加载核对 E1 至 E6 的正文与字段。E1 和 E6 因身份契约及其后续任务仍阻塞。E2 至 E5 的任务已有本地验证证据，证据字段为 Validated，Epic 保持 In progress，等待适用版本决策后关闭。E7 和 E8 未变更。
+
+TASK-002 的独立身份契约批准仍未取得，TASK-031、003 及依赖它们的工作继续保留。未批准 v1.2.2 发布例外。项目代码和文档尚未提交或发布，远端 CI 和 Node.js 20 仍为 NOT_RUN。
+
+复验通过 Node.js 26.15.1 下的 `npm test`（45 个文件、519 项）、lint、typecheck、format:check、build、benchmark（42/42）和 `git diff --check`。普通 `review benchmarks` 按预期返回 1，提取 74 个回调，包含 23 个 FAKE、29 个 WEAK、22 个 UNASSESSED 和 0 个 INVALID。
+
+## 2026-12-24 v1.2.2 与 v1.3 本地实施及验收同步
+
+按已批准的身份契约完成 opt-in v2 身份和归属链路，默认 v1 输出保持原样。TASK-003 覆盖 Review JSON、Envelope 投影、Decision、Gate 和 Benchmark。TASK-022 将基准 Manifest 迁移到 v2，保留 v1 reader，验证错 owner、遗漏、多余、重复、共享 Helper 和可选证据偏移。新增共享断言用例后，`npm run benchmark` 通过 43/43。v1.2.2 发布例外仍未批准，TASK-031 继续阻塞。
+
+TASK-026 至 TASK-029 本地完成。文本和 HTML 报告先呈现审计范围及分类数量，再说明评分；opt-in v2 HTML 可从 Finding 导航到所属测试和证据，并提供转义后的源码片段。已按批准原型在相同数据、状态和视口下比较桌面、移动端及 Parser 页面，截图保存在 `docs/prototypes/`。双语 README、架构、需求、规则、上下文、Roadmap、Skill 和 Prompt 已同步。TASK-024 已把 Benchmark 加入本地 CI 验证命令，但 Node.js 20 与远端 CI 仍为 NOT_RUN，TASK-030 不得关闭。
+
+TDD 记录包含 `tests/core/benchmark-ownership.test.ts` 对遗漏 owner 检查的 RED、`tests/report-ownership.test.ts` 对零分母解释和报告顺序的 RED。修正后相关回归及全量套件通过。此次补充 `process` 和 `URL` 的显式 Node 模块导入，并整理全部 Prettier 标记文件。
+
+本地 Node.js 26.15.1 下 `npm test` 通过 52 个文件、576 项；lint、typecheck、format:check、build、benchmark（43/43）和 `git diff --check` 通过。普通 `node dist/cli.js review benchmarks --format json` 退出 `1` 是刻意包含 FAKE finding 的预期结果，审计摘要为 76 个测试、25 个 FAKE、29 个 WEAK、22 个 UNASSESSED、0 个 INVALID。没有运行 Node.js 20 或远端 CI。
+
+复核 TASK-024 命令文档时发现根级 `AGENTS.md` 和中英文贡献指南列出 build 与 review 检查，但遗漏了 CI 中已运行的 `npm run benchmark`。已在三处补充相同本地命令，避免贡献者跳过 43 组 corpus conformance 检查。该变更只涉及命令清单，benchmark 合约与 CI 工作流不变。
+
+PR 前的规格与标准审查发现，默认 v1 Review JSON 仍序列化了新增 `scope`，与已批准的 v1 原形兼容契约冲突。先运行 `npm exec -- vitest run tests/core/identity-v2.test.ts`，观察到 1 项预期失败，具体为 v1 JSON 意外包含 `scope`；保留内部 scope 和文本报告，并将 JSON 投影限制为 v2 后，`npm exec -- vitest run tests/core/identity-v2.test.ts tests/core/extraction-scope.test.ts` 通过 2 个文件、14 项。中英文架构和 TASK-020 已澄清该边界。
+
+标准审查还发现中英文 Skill 各重复一段版本化报告说明，且中文 Skill 链接到英文规则边界。已去重并新增中文边界参考。
+
+此前身份实现的 RED/GREEN 命令也已从本轮会话记录复核并补全：先运行 `npm exec -- vitest run tests/core/identity-v2.test.ts --reporter=verbose`，CLI 尚不支持 v2 时 2 项失败、1 项通过；实现后同命令通过 1 个文件、3 项。随后运行 `npm exec -- vitest run tests/core/identity-v2.test.ts tests/github-reference-workflow.test.ts --reporter=dot`，观察到 5 项版本投影预期失败；修正后 `npm exec -- vitest run tests/core/identity-v2.test.ts tests/core/identity-decision.test.ts tests/github-reference-workflow.test.ts --reporter=verbose && npm run typecheck` 通过 3 个文件、25 项及 typecheck。
+
+Benchmark ownership 与报告摘要先运行 `npm exec -- vitest run tests/report-ownership.test.ts tests/core/benchmark-ownership.test.ts tests/ci-validation.test.ts --reporter=dot`，观察到 2 项失败、14 项通过；同命令在修复后通过 3 个文件、16 项。报告视觉顺序的 RED 命令为 `npm exec -- vitest run tests/report-ownership.test.ts --reporter=dot`，观察到 1 项失败；`npm exec -- vitest run tests/report-ownership.test.ts tests/reporters.test.ts tests/core/identity-v2.test.ts` 后续通过 3 个文件、37 项。
+
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张更新并重新加载核对 TASK-002、003、022、024–031 与 E1、E6、E7、E8。完成卡表示本地实现或验证完成，不表示版本已发布；TASK-024、030、031 及相关 Epic 保留未完成或阻塞状态。工作区改动尚未提交或发布。

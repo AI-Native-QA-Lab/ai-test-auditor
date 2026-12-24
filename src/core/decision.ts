@@ -1,4 +1,15 @@
 import { readFile } from 'node:fs/promises';
+import { isRuleOutcome } from '../rules/catalog.js';
+import {
+  findingAssociationKey,
+  isIdentityRelativePath,
+  testIdentityId,
+} from './test-identity.js';
+import {
+  classifyTest,
+  countClassifications,
+  summarizeAudit,
+} from './summary.js';
 import type {
   AdvisoryDecision,
   AuditTestCase,
@@ -11,6 +22,7 @@ import type {
   DecisionReasonCode,
   Finding,
   Framework,
+  IdentifiedTestCase,
   NativeAssertionBinding,
   Severity,
   TestCase,
@@ -51,8 +63,8 @@ const testTypes: readonly TestType[] = ['unit', 'api', 'e2e', 'unknown'];
 export function parseDecisionEnvelope(value: unknown): DecisionEnvelope {
   const envelope = object(value, 'Decision envelope');
   exactKeys(envelope, ['version', 'audit'], 'Decision envelope');
-  if (envelope.version !== '1') {
-    throw new DecisionError('Decision envelope must have version "1".');
+  if (envelope.version !== '1' && envelope.version !== '2') {
+    throw new DecisionError('Decision envelope must have version "1" or "2".');
   }
 
   const audit = object(envelope.audit, 'Decision audit');
@@ -68,19 +80,103 @@ export function parseDecisionEnvelope(value: unknown): DecisionEnvelope {
     );
   }
 
-  const tests = audit.tests.map(parseTestCase);
-  const findings = audit.findings.map(parseFinding);
+  const identifiedTests =
+    envelope.version === '2'
+      ? audit.tests.map(parseIdentifiedTestCase)
+      : undefined;
+  const tests = identifiedTests ?? audit.tests.map(parseTestCase);
+  const owners = identifiedTests
+    ? new Map(identifiedTests.map((test) => [test.testId, test]))
+    : undefined;
+  if (owners && owners.size !== identifiedTests!.length) {
+    throw new DecisionError('Decision test identity is duplicated.');
+  }
+  const findings = owners
+    ? parseIdentifiedFindings(audit.findings, owners)
+    : audit.findings.map(parseFinding);
   const summary = parseSummary(audit.summary);
   const policy =
     audit.policy === undefined ? undefined : parsePolicy(audit.policy);
   const baseline =
     audit.baseline === undefined ? undefined : parseBaseline(audit.baseline);
-  validateStaticSnapshot(tests, findings, summary);
+  validateStaticSnapshot(tests, findings, summary, Boolean(owners));
+
+  if (identifiedTests) {
+    return {
+      version: '2',
+      audit: { tests: identifiedTests, findings, summary, policy, baseline },
+    };
+  }
 
   return {
     version: '1',
     audit: { tests, findings, summary, policy, baseline },
   };
+}
+
+function parseIdentifiedTestCase(value: unknown): IdentifiedTestCase {
+  const test = object(value, 'Decision identified test case');
+  const {
+    testId,
+    relativeFilePath,
+    registrationOffset,
+    callbackOffset,
+    ...base
+  } = test;
+  const parsed = parseTestCase(base);
+  const portableFile = parsed.filePath.replaceAll('\\', '/');
+  if (
+    !isIdentityRelativePath(relativeFilePath) ||
+    !/^(?:\/|[A-Za-z]:\/)/u.test(portableFile) ||
+    portableFile.split('/').some((part) => part === '.' || part === '..') ||
+    !portableFile.endsWith('/' + relativeFilePath) ||
+    !identityOffset(registrationOffset) ||
+    !identityOffset(callbackOffset) ||
+    typeof testId !== 'string' ||
+    testId !== testIdentityId(relativeFilePath, registrationOffset)
+  ) {
+    throw new DecisionError('Decision test identity is invalid.');
+  }
+  return {
+    ...parsed,
+    testId,
+    relativeFilePath,
+    registrationOffset,
+    callbackOffset,
+  };
+}
+
+function parseIdentifiedFindings(
+  values: readonly unknown[],
+  owners: ReadonlyMap<string, IdentifiedTestCase>,
+): readonly Finding[] {
+  const seen = new Set<string>();
+  return values.map((value) => {
+    const finding = object(value, 'Decision identified finding');
+    if (finding.ruleId === 'PARSER001') return parseFinding(finding);
+    const { testId, evidenceOffset, ...base } = finding;
+    const parsed = parseFinding(base);
+    if (
+      typeof testId !== 'string' ||
+      !identityOffset(evidenceOffset) ||
+      owners.get(testId)?.filePath !== parsed.filePath
+    ) {
+      throw new DecisionError(
+        'Decision finding owner or evidence location is invalid.',
+      );
+    }
+    const identified = { ...parsed, testId, evidenceOffset };
+    const key = findingAssociationKey(identified);
+    if (seen.has(key)) {
+      throw new DecisionError('Decision finding association is duplicated.');
+    }
+    seen.add(key);
+    return identified;
+  });
+}
+
+function identityOffset(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 export async function loadDecisionEnvelope(
@@ -253,7 +349,7 @@ function parseFinding(value: unknown): Finding {
   ) {
     throw new DecisionError('Decision finding is invalid.');
   }
-  return {
+  const parsed: Finding = {
     ruleId: finding.ruleId,
     severity: finding.severity as Severity,
     classification: finding.classification as Classification,
@@ -263,6 +359,12 @@ function parseFinding(value: unknown): Finding {
     message: finding.message,
     remediation: finding.remediation,
   };
+  if (!isRuleOutcome(parsed.ruleId, parsed)) {
+    throw new DecisionError(
+      'Decision finding does not match the rule catalog.',
+    );
+  }
+  return parsed;
 }
 
 function parseSummary(value: unknown): AuditSummary {
@@ -331,6 +433,7 @@ function validateStaticSnapshot(
   tests: readonly AuditTestCase[],
   findings: readonly Finding[],
   summary: AuditSummary,
+  identified = false,
 ): void {
   const parserFindings = findings.filter(
     (finding) => finding.ruleId === 'PARSER001',
@@ -355,7 +458,9 @@ function validateStaticSnapshot(
       findings.filter(
         (finding) =>
           finding.ruleId !== 'PARSER001' &&
-          findingBelongsToTest(finding, testCase),
+          (identified
+            ? finding.testId === (testCase as IdentifiedTestCase).testId
+            : findingBelongsToTest(finding, testCase)),
       ),
     ),
   );
@@ -363,6 +468,7 @@ function validateStaticSnapshot(
     (finding) => finding.ruleId !== 'PARSER001',
   );
   if (
+    !identified &&
     nonParserFindings.some(
       (finding) =>
         !tests.some((testCase) => findingBelongsToTest(finding, testCase)),
@@ -373,29 +479,13 @@ function validateStaticSnapshot(
     );
   }
 
-  const fake = count(classifiedTests, 'FAKE');
-  const weak = count(classifiedTests, 'WEAK');
-  const invalid = parserFindings.length;
-  const assessed = fake + weak + invalid;
-  const total = tests.length + parserFindings.length;
-  const expected: AuditSummary = {
-    total,
-    assessed,
-    fake,
-    weak,
-    invalid,
-    unassessed: total - assessed,
-    fakeTestRatio:
-      assessed === 0 ? 0 : Number(((fake / assessed) * 100).toFixed(2)),
-    trustScore: Math.max(
-      0,
-      100 -
-        findings.filter((finding) => finding.severity === 'CRITICAL').length *
-          25 -
-        findings.filter((finding) => finding.severity === 'WARNING').length *
-          10,
-    ),
-  };
+  const expected = summarizeAudit(
+    {
+      ...countClassifications(classifiedTests),
+      invalid: parserFindings.length,
+    },
+    findings,
+  );
   if (JSON.stringify(summary) !== JSON.stringify(expected)) {
     throw new DecisionError(
       'Decision audit summary does not match static findings.',
@@ -410,26 +500,6 @@ function findingBelongsToTest(finding: Finding, testCase: TestCase): boolean {
     finding.line >= testCase.line &&
     finding.line <= finalLine
   );
-}
-
-function classifyTest(findings: readonly Finding[]): Classification {
-  if (findings.some((finding) => finding.classification === 'INVALID')) {
-    return 'INVALID';
-  }
-  if (findings.some((finding) => finding.classification === 'FAKE')) {
-    return 'FAKE';
-  }
-  if (findings.some((finding) => finding.classification === 'WEAK')) {
-    return 'WEAK';
-  }
-  return 'UNASSESSED';
-}
-
-function count(
-  values: readonly Classification[],
-  classification: Classification,
-): number {
-  return values.filter((value) => value === classification).length;
 }
 
 function object(value: unknown, label: string): Record<string, unknown> {

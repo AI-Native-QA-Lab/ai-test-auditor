@@ -58,7 +58,7 @@ describe('reporters', () => {
     expect(output).toContain('虚假测试');
     expect(output).toContain('仅静态源码分析');
     expect(output).toContain(
-      'UT002：matcher 或 Node 原生比较断言两侧比较相同的基本字面量。',
+      'UT002：正向等值 matcher 或 Node 等值断言比较相同基本字面量。',
     );
   });
 

@@ -28,6 +28,8 @@ Public documents are bilingual: [Roadmap](./roadmap.md), [Development](./develop
 
 [Roadmap](./roadmap.md) is the single detailed source for future work. The GitHub Project tracks its execution. v1.2.2 prioritizes compatible safety and correctness fixes. v1.3 covers test ownership, analysis performance, and validation. v1.5+ work, including the retained [optional AI assist design](./superpowers/specs/2026-09-08-optional-ai-assist-design.md), requires separate approval before implementation.
 
+The local implementation offers opt-in [v2 test identity](./test-identity.md) and [benchmark ownership](./benchmark-ownership.md). Default review JSON and v1 envelopes remain compatible. The v1.2.2 release exception remains undecided.
+
 ## Verification and maintenance
 
 Read `AGENTS.md`, the affected rule, and its test before changing behavior. Keep public documentation bilingual, record process evidence in the Chinese history notes, and run the documented local validation gate before delivery.

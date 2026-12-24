@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-20T04:42:42.634Z",
+  "environment": {
+    "node": "v26.15.1",
+    "platform": "darwin",
+    "release": "27.3.0",
+    "arch": "arm64",
+    "cpu": "Apple M5 Pro",
+    "parallelism": 15,
+    "totalMemoryBytes": 51539607552
+  },
+  "settings": {
+    "sizes": [100, 200, 400, 1000],
+    "kinds": ["single-file", "multi-file", "helper-chain", "complex-matcher"],
+    "repetitions": 1,
+    "timeoutMs": 300000
+  },
+  "results": [
+    {
+      "kind": "single-file",
+      "callbacks": 100,
+      "files": 1,
+      "bytes": 6609,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 25.87,
+          "peakRssKiB": 137824,
+          "instrumentedElapsedMs": 23.97,
+          "instrumentedPeakRssKiB": 138176,
+          "astCreations": 1,
+          "traversals": 200,
+          "visitedNodes": 2200,
+          "tests": 100,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "single-file",
+      "callbacks": 200,
+      "files": 1,
+      "bytes": 13509,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 49.98,
+          "peakRssKiB": 150272,
+          "instrumentedElapsedMs": 50.1,
+          "instrumentedPeakRssKiB": 150368,
+          "astCreations": 1,
+          "traversals": 400,
+          "visitedNodes": 4400,
+          "tests": 200,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "single-file",
+      "callbacks": 400,
+      "files": 1,
+      "bytes": 27309,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 130.78,
+          "peakRssKiB": 161008,
+          "instrumentedElapsedMs": 134.81,
+          "instrumentedPeakRssKiB": 160704,
+          "astCreations": 1,
+          "traversals": 800,
+          "visitedNodes": 8800,
+          "tests": 400,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "single-file",
+      "callbacks": 1000,
+      "files": 1,
+      "bytes": 68709,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 749.37,
+          "peakRssKiB": 155296,
+          "instrumentedElapsedMs": 741.52,
+          "instrumentedPeakRssKiB": 147568,
+          "astCreations": 1,
+          "traversals": 2000,
+          "visitedNodes": 22000,
+          "tests": 1000,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "multi-file",
+      "callbacks": 100,
+      "files": 10,
+      "bytes": 6960,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 17.7,
+          "peakRssKiB": 133344,
+          "instrumentedElapsedMs": 17.65,
+          "instrumentedPeakRssKiB": 133600,
+          "astCreations": 10,
+          "traversals": 200,
+          "visitedNodes": 2200,
+          "tests": 100,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "multi-file",
+      "callbacks": 200,
+      "files": 10,
+      "bytes": 13860,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 26.63,
+          "peakRssKiB": 145216,
+          "instrumentedElapsedMs": 26.69,
+          "instrumentedPeakRssKiB": 145120,
+          "astCreations": 10,
+          "traversals": 400,
+          "visitedNodes": 4400,
+          "tests": 200,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "multi-file",
+      "callbacks": 400,
+      "files": 10,
+      "bytes": 27660,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 47.96,
+          "peakRssKiB": 163168,
+          "instrumentedElapsedMs": 47.16,
+          "instrumentedPeakRssKiB": 163360,
+          "astCreations": 10,
+          "traversals": 800,
+          "visitedNodes": 8800,
+          "tests": 400,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "multi-file",
+      "callbacks": 1000,
+      "files": 10,
+      "bytes": 69060,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 113.26,
+          "peakRssKiB": 164480,
+          "instrumentedElapsedMs": 103.47,
+          "instrumentedPeakRssKiB": 147360,
+          "astCreations": 10,
+          "traversals": 2000,
+          "visitedNodes": 22000,
+          "tests": 1000,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "helper-chain",
+      "callbacks": 100,
+      "files": 1,
+      "bytes": 3846,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 80.05,
+          "peakRssKiB": 158752,
+          "instrumentedElapsedMs": 80.08,
+          "instrumentedPeakRssKiB": 161792,
+          "astCreations": 1,
+          "traversals": 200,
+          "visitedNodes": 5800,
+          "tests": 100,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "helper-chain",
+      "callbacks": 200,
+      "files": 1,
+      "bytes": 7646,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 256.17,
+          "peakRssKiB": 160048,
+          "instrumentedElapsedMs": 252.13,
+          "instrumentedPeakRssKiB": 160432,
+          "astCreations": 1,
+          "traversals": 400,
+          "visitedNodes": 11600,
+          "tests": 200,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "helper-chain",
+      "callbacks": 400,
+      "files": 1,
+      "bytes": 15246,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 923.09,
+          "peakRssKiB": 162672,
+          "instrumentedElapsedMs": 942.36,
+          "instrumentedPeakRssKiB": 143984,
+          "astCreations": 1,
+          "traversals": 800,
+          "visitedNodes": 23200,
+          "tests": 400,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "helper-chain",
+      "callbacks": 1000,
+      "files": 1,
+      "bytes": 38046,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 5716.94,
+          "peakRssKiB": 166336,
+          "instrumentedElapsedMs": 5754.71,
+          "instrumentedPeakRssKiB": 166272,
+          "astCreations": 1,
+          "traversals": 2000,
+          "visitedNodes": 58000,
+          "tests": 1000,
+          "findings": 0
+        }
+      ]
+    },
+    {
+      "kind": "complex-matcher",
+      "callbacks": 100,
+      "files": 1,
+      "bytes": 11809,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 52.5,
+          "peakRssKiB": 159552,
+          "instrumentedElapsedMs": 53.63,
+          "instrumentedPeakRssKiB": 160288,
+          "astCreations": 1,
+          "traversals": 200,
+          "visitedNodes": 6200,
+          "tests": 100,
+          "findings": 200
+        }
+      ]
+    },
+    {
+      "kind": "complex-matcher",
+      "callbacks": 200,
+      "files": 1,
+      "bytes": 23909,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 114.5,
+          "peakRssKiB": 161312,
+          "instrumentedElapsedMs": 113.76,
+          "instrumentedPeakRssKiB": 161088,
+          "astCreations": 1,
+          "traversals": 400,
+          "visitedNodes": 12400,
+          "tests": 200,
+          "findings": 400
+        }
+      ]
+    },
+    {
+      "kind": "complex-matcher",
+      "callbacks": 400,
+      "files": 1,
+      "bytes": 48109,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 339.5,
+          "peakRssKiB": 149184,
+          "instrumentedElapsedMs": 338.21,
+          "instrumentedPeakRssKiB": 149232,
+          "astCreations": 1,
+          "traversals": 800,
+          "visitedNodes": 24800,
+          "tests": 400,
+          "findings": 800
+        }
+      ]
+    },
+    {
+      "kind": "complex-matcher",
+      "callbacks": 1000,
+      "files": 1,
+      "bytes": 120709,
+      "samples": [
+        {
+          "status": "PASS",
+          "elapsedMs": 2099.87,
+          "peakRssKiB": 159792,
+          "instrumentedElapsedMs": 2198.67,
+          "instrumentedPeakRssKiB": 160416,
+          "astCreations": 1,
+          "traversals": 2000,
+          "visitedNodes": 62000,
+          "tests": 1000,
+          "findings": 2000
+        }
+      ]
+    }
+  ]
+}

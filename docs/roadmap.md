@@ -41,7 +41,7 @@ Use fields `Work type` (`Epic`, `Design`, `Implementation`, `Documentation`, `Va
 
 The table is a current rule inventory, not a quality score or a promise of a fixed rule count. A new rule requires a reviewed design, focused RED/GREEN evidence, representative non-trigger cases, benchmark labels, rule catalog updates, and English/Chinese documentation in the same change.
 
-The v1.2 benchmark manifest is a version `1` source-only contract. The `ata benchmark` command, also exposed through `npm run benchmark`, compares exact finding/classification identities across 12 representative fixture groups drawn from the 10 Unit, 10 API, and 10 E2E rule inventory, including explicit non-triggers. Rule-by-rule completeness is planned in TASK-021. Benchmark output is fixture conformance evidence only; it is not runtime quality, coverage, mutation, precision, recall, or release evidence.
+The stable v1.2.1 benchmark manifest used version `1`. The local working tree has migrated to version `2` and retains v1 reading. The `ata benchmark` command, also exposed through `npm run benchmark`, compares exact finding/classification identities across 43 fixture groups from 10 Unit, 10 API, 10 E2E and one parser rule, including explicit non-triggers. All 31 catalog IDs and their declared outcomes have positive and negative fixture evidence. See [fixture evidence](./benchmark-coverage.md). Benchmark output is fixture conformance evidence only; it is not runtime quality, coverage, mutation, precision, recall, or release evidence.
 
 ### v1.2 Project cards
 
@@ -61,18 +61,20 @@ The v1.2 benchmark manifest is a version `1` source-only contract. The `ata benc
 
 The review identified the following work for execution. v1.2.2 addresses compatible safety and correctness fixes. v1.3 covers test ownership and static analysis hardening. Record focused RED/GREEN for behavior changes and review evidence for design and documentation tasks.
 
-P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. All tasks below are planned. Dependencies refer to task IDs in this section.
+P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. Dependencies refer to task IDs in this section.
+
+Local implementation and validation cover the work in TASK-001 through TASK-029. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. Remote CI and Node.js 20 evidence for TASK-024 is NOT_RUN. TASK-031 and TASK-030 remain blocked by the unapproved v1 release exception. Changes are not published.
 
 ### Review findings and direction
 
-- [Snapshot validation](../src/core/decision.ts) currently associates findings by file and line. Same-line tests and shared helpers can break the decision and gate chain. TASK-002, TASK-031 and TASK-003 cover the contract, compatible correction and migration.
-- [Report writing](../src/cli.ts) can replace an input file. TASK-006 and TASK-007 protect inputs and isolate temporary writes.
-- [API010](../src/rules/api.ts) can mistake an ordinary object named `request` for an API client. Narrow the evidence before producing `FAKE`.
-- Rule outcomes can differ from the catalog, and snapshot validation currently accepts invalid combinations. TASK-012 and TASK-005 define and validate the legal outcomes.
-- Automatic selection does not infer the API domain. TASK-011 and TASK-019 review rule applicability and the impact of changing defaults before implementation.
+- [Snapshot validation](../src/core/decision.ts) associates findings by file and line. Same-line tests and shared helpers can break the decision and gate chain. TASK-002, TASK-031 and TASK-003 cover the contract, compatible correction and migration.
+- The review found that [report writing](../src/cli.ts) could replace an input file. TASK-006 and TASK-007 now protect inputs and isolate temporary writes locally.
+- The review found that [API010](../src/rules/api.ts) could mistake an ordinary object named `request` for an API client. The local change narrows receiver and await evidence.
+- Rule outcomes could differ from the catalog, and snapshot validation accepted invalid combinations. TASK-012 and TASK-005 now define and validate legal outcomes locally.
+- Automatic selection does not infer the API domain. TASK-011 and TASK-019 document applicability and defer automatic inference pending stronger evidence and an approved design.
 - Repeated parsing in [rule utilities](../src/rules/utils.ts) grows costly with many tests per file. Reuse the parsed file and bounded test facts after measuring the baseline.
 - FTR uses assessed audit items, including parser diagnostics, as its denominator. Trust Score counts findings. TASK-026 explains both in reports while preserving their formulas.
-- The current benchmark has 22 catalog IDs with positive expectations and 28 with explicit non-triggers, including the parser in the 31-ID inventory. Complete the corpus and verify test ownership and the full CLI chain.
+- The benchmark now has positive and negative fixture evidence for all 31 catalog IDs. Test ownership and the full CLI chain still need verification.
 
 ### Review baseline and evidence limits
 
@@ -101,7 +103,7 @@ flowchart LR
 
 v1.2.2 acceptance covers safe output, bounded API010 evidence and consistent rule and summary validation. v1.3 acceptance covers approved ownership migration, measured analysis reuse, discovery diagnostics and benchmark and CLI regression evidence. External adapters and scoring formula changes remain outside these versions.
 
-v1.2.2 preserves public JSON and exit semantics. TASK-031 corrects cases that are provably representable in v1. A reproduced pair of snapshots has identical v1 fields and different helper owners, so the full contract requires an approved exception or a revised v1.2.2 release plan. TASK-003 completes the v1.3 identity work. v1.3 identity and benchmark format changes require independent design approval and a migration policy. Automatic domain inference and baseline fingerprints remain design reviews until approved. Future adapters retain the v1.5+ approval boundary.
+v1.2.2 preserves public JSON and exit semantics. TASK-031 corrects cases that are provably representable in v1. A reproduced pair of snapshots has identical v1 fields and different helper owners, so the full contract requires an approved exception or a revised v1.2.2 release plan. TASK-003 completes the v1.3 identity work. The v1.3 identity and benchmark formats received independent approval with a migration policy. Automatic domain inference and baseline fingerprints remain design reviews until approved. Future adapters retain the v1.5+ approval boundary.
 
 ### Work areas and epic acceptance
 
@@ -188,8 +190,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Record focused RED and the actual exit codes. Unambiguous WEAK, FAKE and INVALID gate inputs return 0, 1 and 2.
-- [ ] Track each unresolved ownership case in TASK-031 and TASK-003. Promote reproductions to ordinary regression tests when fixed.
+- [x] Record focused RED and the actual exit codes. Unambiguous WEAK, FAKE and INVALID gate inputs return 0, 1 and 2.
+- [x] Track each unresolved ownership case in TASK-031 and TASK-003. Promote reproductions to ordinary regression tests when fixed.
 
 <a name="task-002"></a>
 
@@ -203,6 +205,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Implementation**
 
+- Review the [approved identity contract](./test-identity.md) before implementing the public migration.
 - Separate registration, callback and evidence locations. Define deterministic identity for repeated names, nested suites and shared callbacks.
 - Distinguish a static parameterized registration site from runtime-expanded instances. Document stability limits across edits, file moves and repeated runs.
 - Decide how shared evidence maps to multiple owners, how findings are ordered and deduplicated, and how per-owner associations affect FTR and per-finding Trust Score. Compare old and proposed summaries without changing the formulas.
@@ -210,8 +213,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Review unique-owner and shared-evidence examples, score and count comparisons, and a versioned migration matrix. Public format changes require independent approval.
-- [ ] Record the compatible subset and the unrepresentable cases. The reproduced helper counterexample requires an explicit release exception or a revised plan for v1.2.2. TASK-003 remains required for v1.3.
+- [x] Review unique-owner and shared-evidence examples, score and count comparisons, and a versioned migration matrix. Public format changes received independent approval.
+- [x] Record the compatible subset and the unrepresentable cases. The reproduced helper counterexample requires an explicit release exception or a revised plan for v1.2.2. TASK-003 remains required for v1.3.
 
 <a name="task-004"></a>
 
@@ -230,8 +233,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Equal inputs produce equal summaries. Altered counts, ratios and scores are rejected.
-- [ ] Cover empty inputs, multiple findings per test, multiple parser diagnostics and mixed test/diagnostic summaries.
+- [x] Equal inputs produce equal summaries. Altered counts, ratios and scores are rejected.
+- [x] Cover empty inputs, multiple findings per test, multiple parser diagnostics and mixed test/diagnostic summaries.
 
 <a name="task-005"></a>
 
@@ -250,8 +253,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Unknown rules, UT002 with STRONG, UNASSESSED findings and illegal tuples exit 2. Valid multi-outcome rules and WEAK-only gates pass.
-- [ ] Reject invalid parser associations and unknown test IDs where the approved identity contract applies. Preserve FAKE-only blocking.
+- [x] Unknown rules, UT002 with STRONG, UNASSESSED findings and illegal tuples exit 2. Valid multi-outcome rules and WEAK-only gates pass.
+- [x] Reject invalid parser associations and unknown test IDs where the approved identity contract applies. Preserve FAKE-only blocking.
 
 <a name="task-006"></a>
 
@@ -270,7 +273,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Collisions exit 2 and preserve input bytes for direct, directory, filtered and aliased inputs. An unrelated existing report can still be replaced.
+- [x] Collisions exit 2 and preserve input bytes for direct, directory, filtered and aliased inputs. An unrelated existing report can still be replaced.
 
 <a name="task-007"></a>
 
@@ -289,7 +292,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Simulated create, write and rename failures preserve the previous report and unrelated temporary files. Successful writes leave no owned residue.
+- [x] Simulated create, write and rename failures preserve the previous report and unrelated temporary files. Successful writes leave no owned residue.
 
 <a name="task-008"></a>
 
@@ -308,7 +311,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Expected input and output failures exit 2 with actionable messages. Unexpected exceptions remain visible.
+- [x] Expected input and output failures exit 2 with actionable messages. Unexpected exceptions remain visible.
 
 <a name="task-009"></a>
 
@@ -327,8 +330,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Map.clear, shadowed receivers and rethrows never trigger API010 FAKE. A recognized awaited request with an empty catch still triggers.
-- [ ] Do not claim an unawaited rejection was caught. Use WEAK or omit when receiver or propagation evidence is uncertain.
+- [x] Map.clear, shadowed receivers and rethrows never trigger API010 FAKE. A recognized awaited request with an empty catch still triggers.
+- [x] Do not claim an unawaited rejection was caught. Use WEAK or omit when receiver or propagation evidence is uncertain.
 
 <a name="task-012"></a>
 
@@ -347,8 +350,8 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] All 31 IDs have tested outcomes, including both UT001 variants. Invalid tuples fail validation. English and Chinese catalog definitions match emitted findings.
-- [ ] Contract tests compare actual rule outputs with the catalog without changing existing public fields.
+- [x] All 31 IDs have tested outcomes, including both UT001 variants. Invalid tuples fail validation. English and Chinese catalog definitions match emitted findings.
+- [x] Contract tests compare actual rule outputs with the catalog without changing existing public fields.
 
 <a name="task-031"></a>
 
@@ -367,7 +370,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 **Acceptance**
 
-- [ ] Each claimed compatible fix passes its focused 0/1/2 regression. The identical-snapshot counterexample is recorded and never treated as a successful full repair.
+- [ ] The v1 counterexample and valid representable paths are characterized by focused regressions. The identical-snapshot counterexample is recorded and never treated as a successful full repair.
 - [ ] Unresolved cases have a recorded approved release exception or remain blocked. An exception records affected scenarios, mitigation, owner and expiry. TASK-003 owns the v1.3 identity migration and full regression.
 
 **v1 ownership counterexample**
@@ -387,11 +390,12 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 #### TASK-003 Implement test ownership
 
+- Evidence · [identity-v2](../tests/core/identity-v2.test.ts), [decision](../tests/core/identity-decision.test.ts), [gate](../tests/core/gate.test.ts), and [shared-owner benchmark](../tests/core/benchmark-ownership.test.ts).
 - Priority · P0 · E1
 - Type · Implementation
 - Risk · High · Incorrect ownership can invalidate decisions and gates.
 - Estimate · 1–2 person-days
-- Dependencies · [TASK-001](#task-001), [TASK-002](#task-002), [TASK-031](#task-031)
+- Dependencies · [TASK-001](#task-001), [TASK-002](#task-002), [TASK-031](#task-031) for the v1 characterization. The v1.2.2 exception remains a release blocker.
 
 **Implementation**
 
@@ -400,8 +404,8 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] TASK-001 ownership cases pass through review, decision and gate. Shared-helper evidence stays with the correct owners without cross-association.
-- [ ] Reject missing or duplicate test-record IDs, unknown finding owners and invalid parser associations. Multiple findings may reference one test. Verify the approved v1 compatibility or rejection policy.
+- [x] TASK-001 ownership cases pass through review, decision and gate. Shared-helper evidence stays with the correct owners without cross-association.
+- [x] Reject missing or duplicate test-record IDs, unknown finding owners and invalid parser associations. Multiple findings may reference one test. Verify the approved v1 compatibility or rejection policy.
 
 <a name="task-010"></a>
 
@@ -420,7 +424,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Each FAKE outcome has representative positive and negative regression evidence. Uncertain patterns yield WEAK or no finding. Document changed behavior.
+- [x] Each FAKE outcome has representative positive and negative regression evidence. Uncertain patterns yield WEAK or no finding. The [rule review](./fake-rule-review.md) records changed behavior.
 
 <a name="task-011"></a>
 
@@ -435,12 +439,13 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **Implementation**
 
 - Map all 31 catalog IDs to framework and domain, distinguishing common and domain-specific rules and parser diagnostics. Evaluate no-assertion detection in API and E2E modes.
+- Review the [current applicability matrix](./rule-applicability.md) and type-override examples. The draft retains current defaults pending the inference decision.
 - Review overlap, duplicate findings, explicit --type overrides and compatibility impact before changing defaults.
 
 **Acceptance**
 
-- [ ] Review the complete applicability matrix and examples of changed results. Obtain design approval before changing shared execution or defaults.
-- [ ] Record a deferral or track any approved behavior change with implementation, migration and regression criteria.
+- [x] Review the complete applicability matrix and examples of changed results. Shared execution and defaults remain unchanged. See the [review](./rule-applicability.md).
+- [x] Record a deferral or track any approved behavior change with implementation, migration and regression criteria. The review defers changes to defaults.
 
 <a name="task-013"></a>
 
@@ -459,7 +464,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Publish commands and measurements for 100, 200, 400 and 1,000 callbacks and multi-file memory. Machine-dependent timings remain informational.
+- [x] Publish commands and measurements for 100, 200, 400 and 1,000 callbacks and multi-file memory. The [baseline](./performance-baseline.md) records machine-dependent timings as informational.
 
 <a name="task-014"></a>
 
@@ -478,7 +483,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Instrument the standard audit to verify one main AST parse per file. Compare findings, JSON and memory against TASK-013.
+- [x] Instrument the standard audit to verify one main AST parse per file. Compare findings, JSON and memory against TASK-013. See the [measurement report](./performance-baseline.md).
 
 <a name="task-015"></a>
 
@@ -497,7 +502,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Corpus outputs remain equal. Instrument principal traversals and record changes in time and memory against the baseline.
+- [x] Corpus outputs remain equal. Instrument principal traversals and record changes in time and memory against the baseline. See the [measurement report](./performance-baseline.md).
 
 <a name="task-016"></a>
 
@@ -516,7 +521,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Focused regressions pass with unchanged findings. Record responsibility boundaries and avoid unused extension points.
+- [x] Focused regressions pass with unchanged findings. The [architecture](./architecture.md) records traversal, callback execution and helper reachability boundaries.
 
 <a name="task-017"></a>
 
@@ -535,7 +540,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Selection tests preserve the existing behavior for each case. Adopt scan reordering only with measured benefit.
+- [x] Selection tests preserve the existing behavior for each case. The [measurements](./performance-baseline.md) support Set membership and retain the existing scan order.
 
 <a name="task-018"></a>
 
@@ -554,7 +559,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Supported registrations are extracted exactly once with stable names and locations, including an empty explicit name. Unknown wrappers are not inferred as tests.
+- [x] Supported registrations are extracted exactly once with stable names and locations, including an empty explicit name. Unknown wrappers are not inferred as tests. See the [registration regression](../tests/core/node-test-registration.test.ts).
 
 <a name="task-019"></a>
 
@@ -573,8 +578,8 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Record an approved decision or explicit deferral with positive and ambiguous examples and expected finding changes. Insufficient evidence remains unknown in the proposed inference.
-- [ ] Document current behavior in public docs. Track any approved default change as implementation work with regression and migration criteria before claiming it is delivered.
+- [x] Record an approved decision or explicit deferral with positive and ambiguous examples and expected finding changes. Automatic API inference is deferred. See the [decision](./rule-applicability.md#automatic-domain-decision).
+- [x] Document current behavior in public docs. The [routing regression](../tests/core/domain-routing.test.ts) verifies overrides and mixed files. A future approved default change requires a separate implementation task.
 
 <a name="task-020"></a>
 
@@ -589,12 +594,12 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **Implementation**
 
 - Track discovered supported files, selected files, parse attempts, candidate registrations, extracted callbacks, recognizable unsupported registrations and parser diagnostics. Define each count and its scope.
-- Explain empty directories, no matches and zero extracted tests in text output. Review JSON additions under the compatibility policy. TASK-027 covers HTML presentation.
+- Explain empty directories, no matches and zero extracted tests in text output. Keep v1 review JSON unchanged and include the optional scope object only in opt-in v2 JSON. TASK-027 covers HTML presentation.
 
 **Acceptance**
 
-- [ ] Distinguish the three empty-result causes and filtered files. Scope notes do not create FAKE or change exit semantics. Existing parser INVALID behavior remains unchanged.
-- [ ] Verify count relationships for multiple diagnostics per file and compatibility with existing JSON consumers.
+- [x] Distinguish the three empty-result causes and filtered files. Scope notes do not create FAKE or change exit semantics. Existing parser INVALID behavior remains unchanged. See [extraction scope](./architecture.md#extraction-scope).
+- [x] Verify count relationships for multiple diagnostics per file, unchanged v1 JSON shape, v2 scope output and compatibility with the strict decision projection. See [scope regressions](../tests/core/extraction-scope.test.ts).
 
 <a name="task-021"></a>
 
@@ -613,12 +618,13 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Every one of the 31 catalog IDs has positive and negative evidence. Report conformance as fixture conformance only.
+- [x] Every one of the 31 catalog IDs has positive and negative evidence. The [fixture report](./benchmark-coverage.md) records source provenance and conformance boundaries.
 
 <a name="task-022"></a>
 
 #### TASK-022 Verify benchmark ownership
 
+- Evidence · [benchmark ownership tests](../tests/core/benchmark-ownership.test.ts), [43-case manifest](../benchmarks/manifest.json), [shared helper fixture](../benchmarks/regression/shared-fake-assertion.test.ts).
 - Priority · P1 · E6
 - Type · Implementation
 - Risk · Medium · Manifest changes can break existing fixtures.
@@ -628,12 +634,12 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 **Implementation**
 
 - Extend the manifest with versioned test ownership and optional evidence location. Compare exact finding identities as multisets, preserving distinct owners of shared evidence.
-- Detect duplicates, omissions and unexpected findings. Define version 1 handling and migration after TASK-002 and TASK-003 approval.
+- Detect duplicates, omissions and unexpected findings. Migrate the manifest after TASK-002 and TASK-003 approval. Keep the version 1 reader unchanged.
 
 **Acceptance**
 
-- [ ] Assigning a finding to the wrong test fails even when aggregate IDs match. Duplicate, missing and unexpected findings fail; v1 follows the documented migration policy.
-- [ ] Cover multiple findings from one rule and shared-helper locations without treating distinct owners as accidental duplicates.
+- [x] Assigning a finding to the wrong test fails even when aggregate IDs match. Duplicate, missing and unexpected findings fail; v1 follows the documented migration policy.
+- [x] Cover multiple findings from one rule and shared-helper locations without treating distinct owners as accidental duplicates.
 
 <a name="task-023"></a>
 
@@ -652,7 +658,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Each case records provenance, expected findings and exclusions. The audit reads source only and never imports or executes fixtures.
+- [x] Each regression case records [provenance](../benchmarks/regression/provenance.json), expected findings and exclusions in the [manifest](../benchmarks/manifest.json). The audit reads source only and never imports or executes fixtures. See the [regression corpus](./regression-corpus.md).
 
 <a name="task-024"></a>
 
@@ -671,13 +677,14 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Each mismatch fails the benchmark and CI. The normal benchmark passes and review benchmarks returns the documented 1.
-- [ ] Record the Node.js 20 CI result when run. Mark remote CI NOT_RUN until actual evidence is available.
+- [x] Local CLI tests exercise wrong ownership, missing, unexpected and non-trigger findings. The 43-case benchmark passes and review benchmarks returns the documented 1.
+- [ ] Node.js 20 and remote CI remain NOT_RUN.
 
 <a name="task-025"></a>
 
 #### TASK-025 Verify the CLI workflow
 
+- Evidence · [CLI chain tests](../tests/core/cli-chain.test.ts), [GitHub reference workflow tests](../tests/github-reference-workflow.test.ts), and [v2 identity-to-gate tests](../tests/core/identity-decision.test.ts).
 - Priority · P1 · E6
 - Type · Validation
 - Risk · Medium · Exit code regressions can affect automation.
@@ -691,8 +698,8 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **Acceptance**
 
-- [ ] Verify every row of the exit matrix below, including FAKE-only blocking and invalid gate input returning 2. Ownership cases require TASK-003.
-- [ ] Verify the advisory workflow remains non-blocking for FAKE and the opt-in gate blocks it.
+- [x] Existing v1 exit-code matrix and v2 identity, decision and gate paths pass local regressions.
+- [x] Verify the advisory workflow remains non-blocking for FAKE and the opt-in gate blocks it.
 
 **Command exit-code acceptance matrix**
 
@@ -712,6 +719,7 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 #### TASK-026 Explain score denominators
 
+- Evidence · [report ownership tests](../tests/report-ownership.test.ts) and the bilingual HTML/text summaries.
 - Priority · P1 · E7
 - Type · Implementation
 - Risk · Medium · Ambiguous scores can overstate static evidence.
@@ -726,13 +734,14 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 **Acceptance**
 
-- [ ] Both languages explain zero assessed, all-unassessed, parser-only and multiple-findings-per-test cases. Scores remain heuristic and do not establish test strength.
-- [ ] HTML matches the approved prototype for the same data, state and viewport.
+- [x] Text and HTML explain zero assessed items, parser diagnostics and per-finding Trust Score deductions. Scores remain heuristic and do not establish test strength.
+- [x] HTML matches the approved prototype for the same data, state and viewport.
 
 <a name="task-027"></a>
 
 #### TASK-027 Show finding ownership
 
+- Evidence · [report implementation](../src/report-ownership.ts), [renderer tests](../tests/report-ownership.test.ts), and the matching screenshots in [visual baseline](./visual-report-baseline.md).
 - Priority · P1 · E7
 - Type · Implementation
 - Risk · Medium · Incorrect links or visual changes can impair tracing.
@@ -747,13 +756,14 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 **Acceptance**
 
-- [ ] A reviewer can navigate from a finding to its test and evidence. Retain visual evidence for layout, spacing, typography, color, interaction and overflow.
-- [ ] The approved prototype specifies TASK-026 score-summary states and viewports. TASK-026 verifies the implemented score summary.
+- [x] A reviewer can navigate from a finding to its test registration and evidence. See the matching [visual evidence](./visual-report-baseline.md) for desktop, mobile and parser states.
+- [x] The approved prototype and implemented score summary were compared at matching states and viewports.
 
 <a name="task-028"></a>
 
 #### TASK-028 Review baseline stability
 
+- Evidence · [baseline stability tests](../tests/core/baseline-stability.test.ts) and [decision record](./baseline-stability.md).
 - Priority · P2 · E7
 - Type · Design
 - Risk · Medium · Identity changes can invalidate saved baselines.
@@ -767,12 +777,13 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 **Acceptance**
 
-- [ ] Record examples, trade-offs and a decision. Existing matching stays unchanged until a separate design and migration are approved.
+- [x] Record examples, trade-offs and the decision to preserve version 1 baseline matching. A fingerprint migration remains a separately approved design.
 
 <a name="task-029"></a>
 
 #### TASK-029 Reconcile public documentation
 
+- Evidence · [bilingual contract and documentation guards](../tests).
 - Priority · P1 · E8
 - Type · Documentation
 - Risk · Medium · Documentation drift can misstate public behavior.
@@ -786,7 +797,7 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 **Acceptance**
 
-- [ ] Bilingual structure, facts, links, command examples and rule counts agree with implementation. Keep detailed future planning in the Roadmap and record known limits.
+- [x] Bilingual structure, facts, links, command examples and rule counts agree with implementation. Source examples and all review findings remain static and are never executed.
 
 <a name="task-030"></a>
 

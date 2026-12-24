@@ -1,13 +1,15 @@
 import * as ts from 'typescript';
-import { visitExecutableNodes } from './ast-traversal.js';
+import type { TestAnalysis } from './test-analysis.js';
+import {
+  catchesAssertion,
+  isConsoleLoggingStatement,
+  isLocallyReachable,
+} from './source-flow.js';
 import type { Finding, TestCase } from '../core/types.js';
 import {
-  assertions,
   assertionCountGuards,
   bareExpectCalls,
-  expectCalls,
-  hasOnlyMatchers,
-  hasOnlyZeroArgumentMatchers,
+  expectAssertionForMatcher,
   hasImportedAssertionLikeCall,
   hasRecognizedAssertionCall,
   finding,
@@ -15,8 +17,6 @@ import {
   isExpectReference,
   isUnitTest,
   literalKey,
-  nativeAssertionCalls,
-  sourceFileFor,
   structuralText,
   structurallyIdenticalArguments,
 } from './utils.js';
@@ -27,38 +27,22 @@ const fakeMessage = (detail: string): string =>
 const fakeRemediation = (detail: string): string =>
   `${detail} Static analysis cannot determine whether the revised assertion covers every behavior path.`;
 
-export function evaluateUnitRules(testCase: TestCase): Finding[] {
+export function evaluateUnitRules(
+  testCase: TestCase,
+  analysis: TestAnalysis,
+): Finding[] {
   if (!isUnitTest(testCase)) return [];
 
-  const sourceFile = sourceFileFor(testCase);
+  const { sourceFile, visit } = analysis;
   const findings: Finding[] = [];
   const nativeBindings = testCase.nativeAssertionBindings ?? [];
   const expectBindings = testCase.expectBindings;
   const rootCallbackStart = testCase.analysisContext?.callbackStart;
-  const testAssertions = assertions(
-    sourceFile,
-    testCase.framework,
-    nativeBindings,
-    expectBindings,
-    rootCallbackStart,
-  );
+  const testAssertions = analysis.assertions;
 
-  if (
-    expectCalls(
-      sourceFile,
-      expectBindings,
-      testCase.framework,
-      rootCallbackStart,
-    ).length === 0 &&
-    nativeAssertionCalls(
-      sourceFile,
-      testCase.framework,
-      nativeBindings,
-      rootCallbackStart,
-    ).length === 0
-  ) {
+  if (analysis.expectCalls.length === 0 && analysis.nativeCalls.length === 0) {
     const possibleAssertion =
-      visitExecutableNodes(sourceFile, () => {}, {
+      visit(sourceFile, () => {}, {
         expectBindings,
         framework: testCase.framework,
         rootCallbackStart,
@@ -75,6 +59,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
         testCase.framework,
         expectBindings,
         rootCallbackStart,
+        visit,
       );
     findings.push(
       finding(
@@ -103,6 +88,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
     expectBindings,
     testCase.framework,
     rootCallbackStart,
+    visit,
   )[0];
   if (bareExpect) {
     findings.push(
@@ -125,6 +111,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
     sourceFile,
     expectBindings,
     rootCallbackStart,
+    visit,
   ).find(
     (guard) =>
       ts.isPropertyAccessExpression(guard.expression) &&
@@ -134,7 +121,22 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
       guard.arguments[0]?.kind === ts.SyntaxKind.NumericLiteral &&
       guard.arguments[0].getText() === '0',
   );
-  if (zeroAssertionGuard && testAssertions.length > 0) {
+  if (
+    zeroAssertionGuard &&
+    directCallbackOwner(zeroAssertionGuard) &&
+    isLocallyReachable(zeroAssertionGuard) &&
+    testAssertions.some(
+      (assertion) =>
+        expectAssertionForMatcher(
+          assertion.matcher,
+          expectBindings,
+          testCase.framework,
+        ) &&
+        directCallbackOwner(assertion.matcher) ===
+          directCallbackOwner(zeroAssertionGuard) &&
+        isLocallyReachable(assertion.matcher),
+    )
+  ) {
     findings.push(
       finding(
         testCase,
@@ -154,20 +156,13 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
   }
 
   if (
-    hasOnlyMatchers(
-      sourceFile,
-      [
-        'toHaveBeenCalled',
-        'toHaveBeenCalledTimes',
-        'toHaveBeenCalledWith',
-        'toHaveBeenLastCalledWith',
-        'toHaveBeenNthCalledWith',
-      ],
-      testCase.framework,
-      nativeBindings,
-      expectBindings,
-      rootCallbackStart,
-    )
+    analysis.hasOnlyMatchers([
+      'toHaveBeenCalled',
+      'toHaveBeenCalledTimes',
+      'toHaveBeenCalledWith',
+      'toHaveBeenLastCalledWith',
+      'toHaveBeenNthCalledWith',
+    ])
   ) {
     findings.push(
       finding(
@@ -187,16 +182,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
     );
   }
 
-  if (
-    hasOnlyMatchers(
-      sourceFile,
-      ['toMatchSnapshot', 'toMatchInlineSnapshot'],
-      testCase.framework,
-      nativeBindings,
-      expectBindings,
-      rootCallbackStart,
-    )
-  ) {
+  if (analysis.hasOnlyMatchers(['toMatchSnapshot', 'toMatchInlineSnapshot'])) {
     findings.push(
       finding(
         testCase,
@@ -215,17 +201,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
     );
   }
 
-  if (
-    hasOnlyZeroArgumentMatchers(
-      sourceFile,
-      ['toBeDefined', 'toBeTruthy'],
-      () => true,
-      testCase.framework,
-      nativeBindings,
-      expectBindings,
-      rootCallbackStart,
-    )
-  ) {
+  if (analysis.hasOnlyZeroArgumentMatchers(['toBeDefined', 'toBeTruthy'])) {
     findings.push(
       finding(
         testCase,
@@ -250,8 +226,19 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
       (!assertion.isPolled || assertion.pollResultKnown);
     const structuralComparisonIsStatic =
       literalComparisonIsStatic && !assertion.isPolled;
+    const isEquality = [
+      'toBe',
+      'toEqual',
+      'toStrictEqual',
+      'equal',
+      'strictEqual',
+      'deepEqual',
+      'deepStrictEqual',
+      'partialDeepStrictEqual',
+    ].includes(assertion.matcherName);
     if (
       literalComparisonIsStatic &&
+      isEquality &&
       expected &&
       isSimpleLiteral(assertion.actual) &&
       isSimpleLiteral(expected) &&
@@ -277,6 +264,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
 
     if (
       structuralComparisonIsStatic &&
+      isEquality &&
       expected &&
       !isSimpleLiteral(assertion.actual) &&
       structuralText(assertion.actual) === structuralText(expected)
@@ -333,7 +321,7 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
     }
   }
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (!ts.isCatchClause(node)) return;
@@ -343,12 +331,13 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
         statements.length === 0 || statements.every(isConsoleLoggingStatement);
       if (!onlyLogs) return;
 
-      const tryStatement = node.parent;
-      const swallowsRecognizedAssertion =
-        ts.isTryStatement(tryStatement) &&
-        testAssertions.some((assertion) =>
-          isDescendantOf(assertion.matcher, tryStatement.tryBlock),
-        );
+      const swallowsRecognizedAssertion = testAssertions.some((assertion) =>
+        catchesAssertion(
+          assertion.matcher,
+          node,
+          assertion.hasPromiseModifier || assertion.isPolled,
+        ),
+      );
 
       findings.push(
         finding(
@@ -381,13 +370,23 @@ export function evaluateUnitRules(testCase: TestCase): Finding[] {
   return findings;
 }
 
-function isDescendantOf(node: ts.Node, ancestor: ts.Node): boolean {
-  let current: ts.Node | undefined = node;
-  while (current) {
-    if (current === ancestor) return true;
-    current = current.parent;
-  }
-  return false;
+function directCallbackOwner(expression: ts.Expression): ts.Node | undefined {
+  while (
+    ts.isParenthesizedExpression(expression.parent) ||
+    ts.isAsExpression(expression.parent) ||
+    ts.isTypeAssertionExpression(expression.parent) ||
+    ts.isNonNullExpression(expression.parent) ||
+    ts.isAwaitExpression(expression.parent)
+  )
+    expression = expression.parent;
+  const statement = expression.parent;
+  if (
+    ts.isExpressionStatement(statement) &&
+    ts.isBlock(statement.parent) &&
+    ts.isFunctionLike(statement.parent.parent)
+  )
+    return statement.parent.parent;
+  return undefined;
 }
 
 function hasPotentialEvaluationDifference(expression: ts.Expression): boolean {
@@ -449,21 +448,4 @@ function binaryExpressionMayInvokeUserCode(
     default:
       return true;
   }
-}
-
-function isConsoleLoggingStatement(statement: ts.Statement): boolean {
-  if (
-    !ts.isExpressionStatement(statement) ||
-    !ts.isCallExpression(statement.expression)
-  ) {
-    return false;
-  }
-
-  const expression = statement.expression.expression;
-  return (
-    ts.isPropertyAccessExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    expression.expression.text === 'console' &&
-    ['debug', 'error', 'info', 'log', 'warn'].includes(expression.name.text)
-  );
 }

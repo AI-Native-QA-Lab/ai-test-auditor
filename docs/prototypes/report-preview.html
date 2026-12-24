@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Report prototype viewport preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: var(--width, 1440px);
+        height: var(--height, 900px);
+        overflow: visible;
+      }
+      iframe {
+        display: block;
+        width: var(--width, 1440px);
+        height: var(--height, 900px);
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe title="Report prototype viewport"></iframe>
+    <script>
+      const params = new URLSearchParams(location.search);
+      if (params.get('view') === 'mobile') {
+        document.documentElement.style.setProperty('--width', '390px');
+        document.documentElement.style.setProperty('--height', '844px');
+      }
+      const frame = document.querySelector('iframe');
+      frame.src =
+        './report-ownership.html?' +
+        new URLSearchParams({
+          state: params.get('state') || 'findings',
+          lang: params.get('lang') || 'en',
+        });
+    </script>
+  </body>
+</html>

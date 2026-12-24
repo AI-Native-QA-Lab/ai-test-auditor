@@ -1,15 +1,31 @@
 {
-  "version": "1",
+  "version": "2",
   "cases": [
     {
       "id": "v1-unit-enhancements",
       "sourcePath": "v1/unit-enhancements.test.ts",
       "type": "unit",
       "expectedFindings": [
-        { "ruleId": "UT012", "classification": "FAKE" },
-        { "ruleId": "UT013", "classification": "FAKE" },
-        { "ruleId": "UT014", "classification": "WEAK" },
-        { "ruleId": "UT015", "classification": "WEAK" }
+        {
+          "ruleId": "UT012",
+          "classification": "FAKE",
+          "testId": "66b1e0b354b0d154b08efdf3e546a83e0453c93fcc350b1c668aa2be6c69d9a7"
+        },
+        {
+          "ruleId": "UT013",
+          "classification": "FAKE",
+          "testId": "52e13b87537b2aa7621bce4037cc9275f473e41ede45dabcc98bc2e91d212650"
+        },
+        {
+          "ruleId": "UT014",
+          "classification": "WEAK",
+          "testId": "e6ed8f7f288cf95552aa7a8225a54ecf0277459e7bfb829682b4197c047e59e7"
+        },
+        {
+          "ruleId": "UT015",
+          "classification": "WEAK",
+          "testId": "1f0a2e75a528b743ac107650b7e3000360c5a3254b31782d67cc637a3501b7c7"
+        }
       ],
       "nonTriggers": ["UT001", "UT002", "UT003", "UT004", "UT008", "UT011"]
     },
@@ -18,14 +34,46 @@
       "sourcePath": "v1/api-enhancements.test.ts",
       "type": "api",
       "expectedFindings": [
-        { "ruleId": "API003", "classification": "WEAK" },
-        { "ruleId": "API004", "classification": "WEAK" },
-        { "ruleId": "API005", "classification": "WEAK" },
-        { "ruleId": "API006", "classification": "WEAK" },
-        { "ruleId": "API007", "classification": "WEAK" },
-        { "ruleId": "API008", "classification": "WEAK" },
-        { "ruleId": "API009", "classification": "WEAK" },
-        { "ruleId": "API010", "classification": "FAKE" }
+        {
+          "ruleId": "API003",
+          "classification": "WEAK",
+          "testId": "996b1ed656a00c5a23567d9eb78c931c31fffdc4528bd255108514ce63028903"
+        },
+        {
+          "ruleId": "API004",
+          "classification": "WEAK",
+          "testId": "3806830b381d774c6155233812821fbd08b619ca5933e0247cac6f32e8413446"
+        },
+        {
+          "ruleId": "API005",
+          "classification": "WEAK",
+          "testId": "f64bef5e9bac21190bf497adad545bce79716a12c7ea3bf316e05909a4253d05"
+        },
+        {
+          "ruleId": "API006",
+          "classification": "WEAK",
+          "testId": "f3f6be8ee5583445150fcf10c2a725a1c12c7d919ed2c376f88a8eaddfcd4bac"
+        },
+        {
+          "ruleId": "API007",
+          "classification": "WEAK",
+          "testId": "26a69eef41fb4227e30d56188286380a9cfb6f2fcbbadff83a3a153ade3c63ec"
+        },
+        {
+          "ruleId": "API008",
+          "classification": "WEAK",
+          "testId": "57ee272de1b2b6c57070cef3815d677e9d22473b284ce998b828e991a9328a6e"
+        },
+        {
+          "ruleId": "API009",
+          "classification": "WEAK",
+          "testId": "87ed5b2cf7044d58ae6af44d7e4c09b05ea1621c7a676086f524a021785620df"
+        },
+        {
+          "ruleId": "API010",
+          "classification": "FAKE",
+          "testId": "d46f89af47ed93ea2f806e54570b9b1054f1e4072bc43726ccc6e0d8d1e04077"
+        }
       ],
       "nonTriggers": ["API001", "API002"]
     },
@@ -34,12 +82,36 @@
       "sourcePath": "v1/e2e-enhancements.e2e.ts",
       "type": "e2e",
       "expectedFindings": [
-        { "ruleId": "E2E005", "classification": "WEAK" },
-        { "ruleId": "E2E006", "classification": "WEAK" },
-        { "ruleId": "E2E007", "classification": "WEAK" },
-        { "ruleId": "E2E008", "classification": "FAKE" },
-        { "ruleId": "E2E009", "classification": "WEAK" },
-        { "ruleId": "E2E010", "classification": "WEAK" }
+        {
+          "ruleId": "E2E005",
+          "classification": "WEAK",
+          "testId": "10bbc6a063c7c505cbf7005e23621ec047e536b6cb5cf881b3984ba1f2dcbce9"
+        },
+        {
+          "ruleId": "E2E006",
+          "classification": "WEAK",
+          "testId": "f965928d9f12e3e17cc5d8e0c60243209e1267640211b27d1c68b9a4c5d3c02c"
+        },
+        {
+          "ruleId": "E2E007",
+          "classification": "WEAK",
+          "testId": "3a700596a8fba4907bd8cf6bfe87cc9932332fdf7ca73697d1fafdd55e064913"
+        },
+        {
+          "ruleId": "E2E008",
+          "classification": "FAKE",
+          "testId": "d5cadb4faf1fa5b3f5b3ae3959264d04ff9a85b2e6e2e3ad8a75db593a7b3d25"
+        },
+        {
+          "ruleId": "E2E009",
+          "classification": "WEAK",
+          "testId": "10992afee1f3925ec607866afa79119e056ac67364cddcc2f13a15e695ce1589"
+        },
+        {
+          "ruleId": "E2E010",
+          "classification": "WEAK",
+          "testId": "5bfdff3baa2f8f960434c5c731dac6892168fab4c888863e5d54678b051dc30b"
+        }
       ],
       "nonTriggers": ["E2E001", "E2E002", "E2E003", "E2E004"]
     },
@@ -48,10 +120,26 @@
       "sourcePath": "v1/unit-matcher-contract.test.ts",
       "type": "unit",
       "expectedFindings": [
-        { "ruleId": "UT002", "classification": "FAKE" },
-        { "ruleId": "UT003", "classification": "WEAK" },
-        { "ruleId": "UT011", "classification": "WEAK" },
-        { "ruleId": "UT014", "classification": "WEAK" }
+        {
+          "ruleId": "UT002",
+          "classification": "FAKE",
+          "testId": "698e14453ddd6488fec222757e8e0004f885ad6a3b8a6471e3e75e1621468d30"
+        },
+        {
+          "ruleId": "UT003",
+          "classification": "WEAK",
+          "testId": "5d6f81d97e45123d4a0e49238b9bd3ba92c4943d58f8ef8ebbe3bc2a6dc1a49e"
+        },
+        {
+          "ruleId": "UT011",
+          "classification": "WEAK",
+          "testId": "5d6f81d97e45123d4a0e49238b9bd3ba92c4943d58f8ef8ebbe3bc2a6dc1a49e"
+        },
+        {
+          "ruleId": "UT014",
+          "classification": "WEAK",
+          "testId": "0f9d8a28a7b707a29681eaf8aef20e1737c03c633e3a477850584b55b48977fb"
+        }
       ],
       "nonTriggers": ["UT001", "UT004", "UT008", "UT012", "UT013", "UT015"]
     },
@@ -59,28 +147,52 @@
       "id": "v1-unit-property-read-boundary",
       "sourcePath": "v1/unit-property-read-contract.test.ts",
       "type": "unit",
-      "expectedFindings": [{ "ruleId": "UT003", "classification": "WEAK" }],
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "WEAK",
+          "testId": "4353a841b8287dcffb52009f65a48fe7d47ea6739da8c0e093f52a9e12dd0576"
+        }
+      ],
       "nonTriggers": ["UT001", "UT002", "UT004", "UT008", "UT011"]
     },
     {
       "id": "v1-unit-coercion-boundary",
       "sourcePath": "v1/unit-coercion-contract.test.ts",
       "type": "unit",
-      "expectedFindings": [{ "ruleId": "UT003", "classification": "WEAK" }],
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "WEAK",
+          "testId": "b322af140c6314f11109cca8bbac925bbdd54f94853dbe95261efecc06868646"
+        }
+      ],
       "nonTriggers": ["UT001", "UT002", "UT004", "UT008", "UT011"]
     },
     {
       "id": "v1-unit-fresh-identity-boundary",
       "sourcePath": "v1/unit-fresh-identity-contract.test.ts",
       "type": "unit",
-      "expectedFindings": [{ "ruleId": "UT003", "classification": "WEAK" }],
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "WEAK",
+          "testId": "50fcc220ec1f92da6619c62394f7f540bde2b6813f541741478509d00057da95"
+        }
+      ],
       "nonTriggers": ["UT001", "UT002", "UT004", "UT008", "UT011"]
     },
     {
       "id": "v1-api-matcher-contract",
       "sourcePath": "v1/api-matcher-contract.test.ts",
       "type": "api",
-      "expectedFindings": [{ "ruleId": "API002", "classification": "WEAK" }],
+      "expectedFindings": [
+        {
+          "ruleId": "API002",
+          "classification": "WEAK",
+          "testId": "594cc8d0af636ab8f6267a86781cc031cfc01a12390dd64beb4ddf7d27c017e1"
+        }
+      ],
       "nonTriggers": [
         "API001",
         "API003",
@@ -97,7 +209,13 @@
       "id": "v1-api-node-assert-contract",
       "sourcePath": "v1/api-node-assert-contract.test.ts",
       "type": "api",
-      "expectedFindings": [{ "ruleId": "API004", "classification": "WEAK" }],
+      "expectedFindings": [
+        {
+          "ruleId": "API004",
+          "classification": "WEAK",
+          "testId": "40af593fe5841e08adef5990ee0ff6b1adb8c5277284fba1cd84caa86df133b9"
+        }
+      ],
       "nonTriggers": [
         "API001",
         "API002",
@@ -122,8 +240,16 @@
       "sourcePath": "v1/e2e-matcher-contract.e2e.ts",
       "type": "e2e",
       "expectedFindings": [
-        { "ruleId": "E2E008", "classification": "FAKE" },
-        { "ruleId": "E2E009", "classification": "WEAK" }
+        {
+          "ruleId": "E2E008",
+          "classification": "FAKE",
+          "testId": "cef70236f5f9dc57eebf32d19199c28782e1e0d975f90b63c4d43897bb49c732"
+        },
+        {
+          "ruleId": "E2E009",
+          "classification": "WEAK",
+          "testId": "cef70236f5f9dc57eebf32d19199c28782e1e0d975f90b63c4d43897bb49c732"
+        }
       ],
       "nonTriggers": [
         "E2E001",
@@ -140,7 +266,13 @@
       "id": "v1-named-callback-contract",
       "sourcePath": "v1/named-callback-contract.test.ts",
       "type": "unit",
-      "expectedFindings": [{ "ruleId": "UT002", "classification": "FAKE" }],
+      "expectedFindings": [
+        {
+          "ruleId": "UT002",
+          "classification": "FAKE",
+          "testId": "215ae36dd08ea3e8472c068bcaba33133a10920f91e2899c6e3cb6a620be5844"
+        }
+      ],
       "nonTriggers": [
         "UT001",
         "UT003",
@@ -152,6 +284,399 @@
         "UT014",
         "UT015"
       ]
+    },
+    {
+      "id": "v1-unit-absence",
+      "sourcePath": "v1/unit-absence.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT001",
+          "classification": "FAKE",
+          "testId": "e25444aca98551062eb9d252b2c67f4d13eef8cef396b697a3d7559ee1184bf4"
+        }
+      ],
+      "nonTriggers": ["UT002", "UT003", "UT004", "UT008", "PARSER001"]
+    },
+    {
+      "id": "v1-unit-opaque",
+      "sourcePath": "v1/unit-opaque.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT001",
+          "classification": "WEAK",
+          "testId": "fe9dab5c3ce25f31e40a9d26451aff2b3ad7fff2552fcd6787ad1e5727ed1256"
+        }
+      ],
+      "nonTriggers": ["UT002", "UT003", "UT004", "UT008"]
+    },
+    {
+      "id": "v1-unit-identity",
+      "sourcePath": "v1/unit-identity.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "FAKE",
+          "testId": "4b565c545cc32473d4cfc955fe02fdadcd422d3e51e615530e2ec8c7eb8140df"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT004", "UT008"]
+    },
+    {
+      "id": "v1-unit-truthy",
+      "sourcePath": "v1/unit-truthy.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT004",
+          "classification": "WEAK",
+          "testId": "b3c49c6a59681b079bfb2c6c3ea846f741888c4faa4eb8e048bcaa5691b40ccb"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT003", "UT008"]
+    },
+    {
+      "id": "v1-unit-catch",
+      "sourcePath": "v1/unit-catch.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT008",
+          "classification": "FAKE",
+          "testId": "5995bcf8e80ab3ff0f08f45834c0b3413fabe90284e1a14a157d8309deec9ffe"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT003", "UT004"]
+    },
+    {
+      "id": "v1-unit-uncertain-catch",
+      "sourcePath": "v1/unit-uncertain-catch.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT008",
+          "classification": "WEAK",
+          "testId": "67155a1734230e0fdc31ceb4466877a3d1fcb14fd6395c5ea60262210600df53"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT003", "UT004"]
+    },
+    {
+      "id": "v1-api-status",
+      "sourcePath": "v1/api-status.test.ts",
+      "type": "api",
+      "expectedFindings": [
+        {
+          "ruleId": "API001",
+          "classification": "WEAK",
+          "testId": "06f5afb1064295aa188c79931c6366ea5814be5e5155fb32c2010769b0abef45"
+        }
+      ],
+      "nonTriggers": ["API002", "API003", "API004", "API010"]
+    },
+    {
+      "id": "v1-e2e-absence",
+      "sourcePath": "v1/e2e-absence.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E001",
+          "classification": "FAKE",
+          "testId": "38773813898a2995de940bc17653973ca57acd9a08c6b2012e0313867606f163"
+        }
+      ],
+      "nonTriggers": [
+        "E2E002",
+        "E2E003",
+        "E2E004",
+        "E2E008",
+        "E2E009",
+        "PARSER001"
+      ]
+    },
+    {
+      "id": "v1-e2e-opaque",
+      "sourcePath": "v1/e2e-opaque.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E001",
+          "classification": "WEAK",
+          "testId": "552b9a33269d6b11a2de879274949232248af5d11111015b1d45845050c908ee"
+        }
+      ],
+      "nonTriggers": ["E2E002", "E2E003", "E2E004", "E2E006", "E2E009"]
+    },
+    {
+      "id": "v1-e2e-url",
+      "sourcePath": "v1/e2e-url.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E002",
+          "classification": "WEAK",
+          "testId": "3d7880b4f460435a625c6bee6290faf3f7aee43dedde364f6f30f1b2f088a60c"
+        }
+      ],
+      "nonTriggers": ["E2E001", "E2E003", "E2E004", "E2E008", "E2E009"]
+    },
+    {
+      "id": "v1-e2e-visible",
+      "sourcePath": "v1/e2e-visible.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E003",
+          "classification": "WEAK",
+          "testId": "d0fccaeeb9d6e1e033f804c8f08e039d6fb96baee82a1f2095709e47dc00d0de"
+        }
+      ],
+      "nonTriggers": ["E2E001", "E2E002", "E2E004", "E2E008", "E2E009"]
+    },
+    {
+      "id": "v1-e2e-wait",
+      "sourcePath": "v1/e2e-wait.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E004",
+          "classification": "WEAK",
+          "testId": "31609966ab1d8998b5bce8db28174df0f6498a88fec66f1490fe0795ad3e2aa3"
+        }
+      ],
+      "nonTriggers": ["E2E001", "E2E002", "E2E003", "E2E008", "E2E009"]
+    },
+    {
+      "id": "v1-e2e-catch",
+      "sourcePath": "v1/e2e-catch.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E006",
+          "classification": "FAKE",
+          "testId": "62b5ea5ee165a3dfee8ee50de965d513482f8f167e64cb4ae718d3b898beb605"
+        }
+      ],
+      "nonTriggers": [
+        "E2E001",
+        "E2E002",
+        "E2E003",
+        "E2E004",
+        "E2E008",
+        "E2E009"
+      ]
+    },
+    {
+      "id": "v1-parser-invalid",
+      "sourcePath": "v1/parser-invalid.fixture.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "PARSER001",
+          "classification": "INVALID"
+        }
+      ],
+      "nonTriggers": []
+    },
+    {
+      "id": "reg-jest-parameterized",
+      "sourcePath": "regression/jest-parameterized.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "FAKE",
+          "testId": "9c35c2b3550d3ebefd331ab7ab6e940615f699d4fd75d2dfb7a3757eb4c3fbbf"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT004"]
+    },
+    {
+      "id": "reg-vitest-conditional-registration",
+      "sourcePath": "regression/vitest-conditional-registration.test.ts",
+      "type": "unit",
+      "expectedFindings": [],
+      "nonTriggers": ["UT001", "UT002", "UT003"]
+    },
+    {
+      "id": "reg-node-native-identity",
+      "sourcePath": "regression/node-native-identity.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "FAKE",
+          "testId": "3610338ecb58cd88f738ec31e6b64506725696c118466afdc96fe03b71c61f4a"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT004"]
+    },
+    {
+      "id": "reg-node-anonymous-literal",
+      "sourcePath": "regression/node-anonymous-literal.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT002",
+          "classification": "FAKE",
+          "testId": "b76f1d85ab64adf4a0835973dd245bb2f922501fa54eaa695022540ab0a8eff5"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT003", "UT004"]
+    },
+    {
+      "id": "reg-api-fixture-catch",
+      "sourcePath": "regression/api-fixture-catch.test.ts",
+      "type": "api",
+      "expectedFindings": [
+        {
+          "ruleId": "API010",
+          "classification": "FAKE",
+          "testId": "6154e8e71195132b800a15b6bf7858d7e5c552a479aeb660627138edcc2706de"
+        }
+      ],
+      "nonTriggers": ["API001", "API004"]
+    },
+    {
+      "id": "reg-api-ordinary-object",
+      "sourcePath": "regression/api-ordinary-object.test.ts",
+      "type": "api",
+      "expectedFindings": [],
+      "nonTriggers": ["API001", "API010"]
+    },
+    {
+      "id": "reg-page-object",
+      "sourcePath": "regression/page-object.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [],
+      "nonTriggers": ["E2E001", "E2E003", "E2E005", "E2E008", "E2E009"]
+    },
+    {
+      "id": "reg-locator-alias",
+      "sourcePath": "regression/locator-alias.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E005",
+          "classification": "WEAK",
+          "testId": "87d154a2b31fc8a6a67eccc848f835cf27e1a8f7d5ef4d72dbf8318353859f1b"
+        }
+      ],
+      "nonTriggers": ["E2E001", "E2E008", "E2E009"]
+    },
+    {
+      "id": "reg-local-helper",
+      "sourcePath": "regression/local-helper.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "FAKE",
+          "testId": "150906caf826790062c6cabf62954e56e9340b5f2dcd71b316fcb4ee8ce995a8"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT004"]
+    },
+    {
+      "id": "reg-imported-helper",
+      "sourcePath": "regression/imported-helper.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT001",
+          "classification": "WEAK",
+          "testId": "5b13256da6fdbb2ed6f77b562595d954d233cfa36c597cc989a0f64cf73722ea"
+        }
+      ],
+      "nonTriggers": ["UT002", "UT003", "UT004"]
+    },
+    {
+      "id": "reg-conditional-assertion",
+      "sourcePath": "regression/conditional-assertion.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [
+        {
+          "ruleId": "E2E007",
+          "classification": "WEAK",
+          "testId": "bbe1bd54fde644934f35348ddd47b4c6e8998243cad8b128128674f562972da9"
+        }
+      ],
+      "nonTriggers": ["E2E001", "E2E002", "E2E008", "E2E009"]
+    },
+    {
+      "id": "reg-awaited-promise",
+      "sourcePath": "regression/awaited-promise.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT003",
+          "classification": "FAKE",
+          "testId": "3854ec5d7b297a3f50d43049537fa73834953e16fc4652730395cb3e57723c65"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT004"]
+    },
+    {
+      "id": "reg-fixture-request",
+      "sourcePath": "regression/fixture-request.e2e.ts",
+      "type": "e2e",
+      "expectedFindings": [],
+      "nonTriggers": ["E2E001", "E2E003", "E2E005", "E2E008", "E2E009"]
+    },
+    {
+      "id": "reg-unreachable-catch",
+      "sourcePath": "regression/unreachable-catch.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT008",
+          "classification": "WEAK",
+          "testId": "77f8ba204cce25b6af8f64e79693b47b5300aefe18419a0fd18f980789819776"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT003"]
+    },
+    {
+      "id": "reg-unawaited-promise-catch",
+      "sourcePath": "regression/unawaited-promise-catch.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT008",
+          "classification": "WEAK",
+          "testId": "0cbb116b3ec08ea35f0b6a73b1f51b0db3a0a4a9481ead76bc1d70a66a2dc018"
+        }
+      ],
+      "nonTriggers": ["UT001", "UT002", "UT003"]
+    },
+    {
+      "id": "reg-shared-assertion",
+      "sourcePath": "regression/shared-assertion.test.ts",
+      "type": "unit",
+      "expectedFindings": [],
+      "nonTriggers": ["UT001", "UT002", "UT003", "UT004"]
+    },
+    {
+      "id": "reg-shared-fake-assertion",
+      "sourcePath": "regression/shared-fake-assertion.test.ts",
+      "type": "unit",
+      "expectedFindings": [
+        {
+          "ruleId": "UT002",
+          "classification": "FAKE",
+          "testId": "f9a79f4433d42c230ee15b952e2f45c0e70f0e289e7127e00ddd50712d728ec7",
+          "evidenceOffset": 69
+        },
+        {
+          "ruleId": "UT002",
+          "classification": "FAKE",
+          "testId": "9a672ec4557078372834a06e216e14f56cdcd1a28ea7eeaabbdc7365b0fba7a1",
+          "evidenceOffset": 69
+        }
+      ],
+      "nonTriggers": ["UT001", "UT003", "UT004"]
     }
   ]
 }

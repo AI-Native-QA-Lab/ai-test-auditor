@@ -22,19 +22,21 @@ AI 辅助开发可能产生能编译、能运行、甚至提高覆盖率，却�
 ## 范围内
 
 - Node.js 20+ CLI：`ata review [path] --type unit|api|e2e|auto --format text|json [--changed-since <local-ref>] [--policy <path>] [--baseline <path>]`。
-- `ata decision <envelope.json>` 将严格的本地 version `1` 静态快照转换为建议性 JSON 结果。它拒绝未知字段和 semantic/mutation 附件；有效决策返回 `0`，且不是 CI 门禁。
+- `ata decision <envelope.json>` 将严格的本地 version `1` 或 `2` 静态快照转换为建议性 JSON 结果。它拒绝未知字段和 semantic/mutation 附件；有效决策返回 `0`，且不是 CI 门禁。
+- Decision 和 gate 校验每项 finding 的 rule ID、分类、严重性和置信度是否与目录中的结果组合一致。非法组合返回 `2`。快照不能证明源码或生成方的真实性。
+- Review 防止报告输出覆盖输入、发现的测试文件（包括被排除的文件）以及显式传入的配置、策略、基线和证据文件。路径冲突或报告写入失败返回 `2`。
 - `ata gate <policy.json> <audit.json>` 是显式 opt-in、仅 FAKE 的静态门禁。它只阻断 `FAKE`、不执行被审计源码，并以 `0`、`1`、`2` 表示通过、阻断或无效输入。
 - 支持 JS、TS、TSX 测试源码约定的 AST 提取。
 - 公开目录中的确定性规则。
-- 文本和 JSON 报告、FTR、透明的启发式分数。
+- 文本、JSON 和 HTML 报告、源码位置、FTR 与透明的启发式分数。显式使用 `--schema-version 2 --identity-root <dir>` 可在 JSON 和 HTML 中查看测试归属。v2 HTML 包含本地源码片段。
 - 相对于本地提交的变更文件选择，仅限当前支持的测试文件；不会推断生产代码与测试的关联。
 - 外部提供的 version `1` 的建议性策略只能报告禁用/活跃选择计数；不改变静态分类、汇总值、FTR、Trust Score 或退出语义。
 - 外部提供的 version `1` 基线只能报告历史/新增发现项身份计数；历史不代表接受发现项，也不改变静态分类、汇总值、FTR、Trust Score、策略计数或退出语义；无效基线输入返回退出码 `2`。
 - 可以校验和显示外部提供的、带版本的语义报告，作为离线建议性证据；不会执行模型，也不会改变静态分类或退出语义。
 - 英文主文档、中文翻译、基准 fixture、CI 与独立 Skill。
 - GitHub Actions 参考工作流接受 PR base SHA 或手动 `base-ref`，选择变更的受支持测试文件并发布建议性输出，不成为门禁。
-- `ata benchmark [manifest] --format text|json` 校验 version `1` 的纯源码 benchmark manifest。它比对精确的 rule/classification 身份和明确的 non-triggers，不 import 或执行 fixture 源码；`npm run benchmark` 运行仓库内置 corpus。
-- `--locale <en|zh-CN>` 本地化 text 与 HTML 标签和规则目录 copy；JSON 保持 schema 兼容并保留原始 finding 字段。
+- `ata benchmark [manifest] --format text|json` 校验 version `1` 或 `2` 的纯源码 benchmark manifest。v2 比对规则、分类、测试 owner 和可选证据偏移，v1 保留原有比对。两者均检查明确的 non-triggers，不 import 或执行 fixture 源码。见[归属契约](./benchmark-ownership.md)。
+- `--locale <en|zh-CN>` 本地化 text 与 HTML 标签和规则目录 copy；JSON 保留原始 Finding 字段，并包含可选提取范围元数据。严格消费方应允许或忽略新增的 `scope` 字段。
 - 审计配置兼容没有 version 的旧 JSON，并将其规范化为 version `1`；未知字段、空 include/exclude 模式和不支持的 semantic provider 值属于无效输入。
 
 ## 范围外

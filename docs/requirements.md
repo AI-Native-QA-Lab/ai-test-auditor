@@ -22,19 +22,21 @@ Provide a local CLI that identifies a deliberately small set of high-confidence,
 ## In scope
 
 - Node.js 20+ CLI: `ata review [path] --type unit|api|e2e|auto --format text|json [--changed-since <local-ref>] [--policy <path>] [--baseline <path>]`.
-- `ata decision <envelope.json>` converts a strict local version `1` static snapshot into an advisory JSON result. It rejects unknown fields and semantic/mutation attachments; valid decisions return `0` and are not a CI gate.
+- `ata decision <envelope.json>` converts a strict local version `1` or `2` static snapshot into an advisory JSON result. It rejects unknown fields and semantic/mutation attachments; valid decisions return `0` and are not a CI gate.
+- Decision and gate validation require each finding's rule ID, classification, severity and confidence to match a catalog outcome. Invalid combinations return `2`. A snapshot does not establish its source or producer's authenticity.
+- Review protects the input and discovered test files, including excluded files, and explicitly supplied configuration, policy, baseline and evidence files from report output collisions. A collision or failed report write returns `2`.
 - `ata gate <policy.json> <audit.json>` is an explicit opt-in, FAKE-only static gate. It blocks only `FAKE`, never executes reviewed source, and returns `0`, `1`, or `2` for passed, blocked, or invalid input.
 - AST extraction from supported JS, TS, and TSX test-source conventions.
 - Deterministic rules in the public catalog.
-- Text and JSON reports, source locations, FTR, and a transparent heuristic score.
+- Text, JSON and HTML reports include source locations, FTR and a transparent heuristic score. Explicit `--schema-version 2 --identity-root <dir>` adds test ownership to JSON and HTML. V2 HTML includes local source excerpts.
 - Changed-file selection against a local commit, limited to current supported test files; it does not infer production-code-to-test relevance.
 - A supplied version `1` advisory policy may report disabled/active selection counts only. It does not change static classifications, summary values, FTR, Trust Score, or exit semantics.
 - A supplied version `1` baseline may report historical/new finding identity counts only. Historical does not accept a finding or change static classifications, summary values, FTR, Trust Score, policy counts, or exit semantics; invalid baseline input exits `2`.
 - A supplied, versioned semantic report may be validated and displayed as offline advisory evidence; no model is executed and it does not change static classifications or exit semantics.
 - English-first public documentation, Chinese translation, benchmark fixtures, CI, and standalone Skill assets.
 - The GitHub Actions reference workflow accepts a PR base SHA or manual `base-ref`, selects changed supported test files, and publishes advisory output without becoming a gate.
-- `ata benchmark [manifest] --format text|json` validates a version `1` source-only benchmark manifest. It compares exact expected rule/classification identities and explicit non-triggers; it does not import or execute fixture source. `npm run benchmark` runs the repository corpus.
-- `--locale <en|zh-CN>` localizes text and HTML labels and catalog copy. JSON remains schema-compatible and keeps the raw finding fields.
+- `ata benchmark [manifest] --format text|json` validates version `1` or `2` source-only benchmark manifests. Version 2 compares rule, classification, test owner and optional evidence offset. Version 1 keeps its original comparison. Both check explicit non-triggers and never import or execute fixture source. See the [ownership contract](./benchmark-ownership.md).
+- `--locale <en|zh-CN>` localizes text and HTML labels and catalog copy. JSON keeps the raw finding fields and includes optional extraction-scope metadata. Strict consumers should allow or ignore the additive `scope` field.
 - Audit config accepts legacy JSON without a version and normalizes it to version `1`; unknown fields, empty include/exclude patterns, and unsupported semantic provider values are invalid input.
 
 ## Out of scope
