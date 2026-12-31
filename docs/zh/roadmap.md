@@ -585,7 +585,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **验收标准**
 
-- [x] 记录获批决策或明确延期，包含正例、歧义例与预期 Finding 变化。自动 API 推断延期。见[决策](./rule-applicability.md#automatic-domain-decision)。
+- [x] 记录获批决策或明确延期，包含正例、歧义例与预期 Finding 变化。自动 API 推断延期。见[决策](./rule-applicability.md#自动领域决策)。
 - [x] 公开文档说明现有行为。[路由回归](../../tests/core/domain-routing.test.ts)验证覆盖与混合文件。未来获批默认变更须建立独立实施任务。
 
 <a name="task-020"></a>
@@ -605,7 +605,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **验收标准**
 
-- [x] 区分三类空结果及被筛选文件。范围提示不产生 FAKE 或改变退出语义，现有 Parser INVALID 行为保持不变。见[提取范围](./architecture.md#extraction-scope)。
+- [x] 区分三类空结果及被筛选文件。范围提示不产生 FAKE 或改变退出语义，现有 Parser INVALID 行为保持不变。见[提取范围](./architecture.md#提取范围)。
 - [x] 验证单文件多条诊断时的计数关系、v1 JSON 结构不变、v2 输出 scope，以及严格 Decision 投影兼容性。见[范围回归](../../tests/core/extraction-scope.test.ts)。
 
 <a name="task-021"></a>

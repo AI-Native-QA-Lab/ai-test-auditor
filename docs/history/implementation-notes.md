@@ -1,5 +1,15 @@
 # 实施经验
 
+## 2026-12-31 PR #19 全量复核后 P2 收口（括号形式 strict 覆写与中文锚点）
+
+对 PR #19 全部 14 个提交（`493cbfe..89dc800`）与远端 CI（`quality`、`audit`、`audit-gate` 全部通过）完成双视角复核，确认无 P0/P1；仅剩 3 处可选 P2 本次一并修复：
+
+1. `src/core/native-assertions.ts`：抽出 `isStrictNamespaceAccess`，在 `isNamespaceAssertionMethod` 中统一覆盖点访问与括号访问下的 `assert['strict'] = ...`、`assert.strict['equal'] = ...`、`assert['strict'].equal = ...`、`assert['strict']['equal'] = ...` 动态覆写；`tests/core/extractor.test.ts` 新增 2 条回归（先观察到 2 项 RED，期望 `UT001` 实际得到 `UT002`，实现后转 GREEN）：括号覆写 `strict` 命名空间与嵌套断言方法后，命名空间绑定不再被信任。
+2. `docs/zh/roadmap.md`：TASK-019 验收锚点改为 `./rule-applicability.md#自动领域决策`，TASK-020 验收锚点改为 `./architecture.md#提取范围`，与中文标题保持一致。
+3. `docs/zh/test-identity.md`：两处 `../roadmap.md#task-031` 改为同目录 `./roadmap.md#task-031`。
+
+验证（sandbox 外全量重跑）：`npm run lint`、`npm run typecheck`、`npm run format:check`、`git diff --check` 通过；`npm test` 54/54 文件、699/699 用例通过；`npm run build` 通过；`npm run benchmark` 43/43 通过；`node dist/cli.js review benchmarks --format json` 按预期退出 `1`。静态边界不变：不执行被审计源码，不改变 `FAKE`/`WEAK`/`UNASSESSED`、FTR、Trust Score 与退出码契约。
+
 ## 2026-12-31 v1.5 Evidence Contract 完整收口（HTML 双语投影与 XSS 安全）
 
 按用户要求完成 v1.5 最后一个切片（HTML 证据投影）：

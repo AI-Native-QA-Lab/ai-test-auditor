@@ -274,6 +274,31 @@ function hasNamespaceAssertionMethodReplacement(
   return found;
 }
 
+function isStrictNamespaceAccess(
+  expression: ts.Expression,
+  localName: string,
+): boolean {
+  const unwrapped = ts.isParenthesizedExpression(expression)
+    ? expression.expression
+    : expression;
+  if (
+    ts.isPropertyAccessExpression(unwrapped) &&
+    unwrapped.name.text === 'strict' &&
+    ts.isIdentifier(unwrapped.expression) &&
+    unwrapped.expression.text === localName
+  ) {
+    return true;
+  }
+  return (
+    ts.isElementAccessExpression(unwrapped) &&
+    ts.isIdentifier(unwrapped.expression) &&
+    unwrapped.expression.text === localName &&
+    !!unwrapped.argumentExpression &&
+    ts.isStringLiteralLike(unwrapped.argumentExpression) &&
+    unwrapped.argumentExpression.text === 'strict'
+  );
+}
+
 function isNamespaceAssertionMethod(
   target: ts.Expression,
   localName: string,
@@ -291,26 +316,30 @@ function isNamespaceAssertionMethod(
         nodeAssertionMethods.has(unwrapped.name.text)
       );
     }
-    if (
-      ts.isPropertyAccessExpression(unwrapped.expression) &&
-      unwrapped.expression.name.text === 'strict' &&
-      ts.isIdentifier(unwrapped.expression.expression) &&
-      unwrapped.expression.expression.text === localName
-    ) {
+    if (isStrictNamespaceAccess(unwrapped.expression, localName)) {
       return nodeAssertionMethods.has(unwrapped.name.text);
     }
   }
-  if (
-    ts.isElementAccessExpression(unwrapped) &&
-    ts.isIdentifier(unwrapped.expression) &&
-    unwrapped.expression.text === localName
-  ) {
+  if (ts.isElementAccessExpression(unwrapped)) {
     const property = unwrapped.argumentExpression;
-    return (
-      !property ||
-      !ts.isStringLiteralLike(property) ||
-      nodeAssertionMethods.has(property.text)
-    );
+    if (
+      ts.isIdentifier(unwrapped.expression) &&
+      unwrapped.expression.text === localName
+    ) {
+      return (
+        !property ||
+        !ts.isStringLiteralLike(property) ||
+        property.text === 'strict' ||
+        nodeAssertionMethods.has(property.text)
+      );
+    }
+    if (isStrictNamespaceAccess(unwrapped.expression, localName)) {
+      return (
+        !property ||
+        !ts.isStringLiteralLike(property) ||
+        nodeAssertionMethods.has(property.text)
+      );
+    }
   }
   return false;
 }
