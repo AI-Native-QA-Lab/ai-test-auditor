@@ -37,7 +37,7 @@ git diff --check
 `npm run format` modifies files; use `format:check` for verification. The generated `dist/` output is ignored and should be rebuilt for CLI checks.
 `vitest.config.ts` limits local test discovery to `tests/**/*.test.ts` and excludes managed `.worktrees/**`; benchmark source remains a static fixture, not an executed test.
 
-To reproduce the open v1 ownership limitations, run `npm run build` followed by `node tests/reproductions/ownership.mjs`. This source-only check currently exits `1` for unresolved cases and prints the review, decision and gate exit codes.
+v1 ownership limitations and fail-closed rejection are covered by `tests/core/identity-v1-compatibility.test.ts` and `tests/core/cli-chain.test.ts`.
 
 The v1.2 catalog target is 10 Unit, 10 API, and 10 E2E rules plus Parser. `npm run benchmark` reports fixture conformance only.
 

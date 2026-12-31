@@ -2,7 +2,7 @@
 
 # Analysis performance baseline
 
-TASK-013 measures synthetic source-only audits before parsed-file reuse. The [raw measurements](../benchmarks/performance/baseline-2026-12-20.json) record the environment, source bytes, file counts, repetitions and individual samples. Timings are machine-dependent and set no release threshold.
+TASK-013 measures synthetic source-only audits before parsed-file reuse. Raw measurements record the environment, source bytes, file counts, repetitions and individual samples (reproducible via `benchmarks/performance/run.mjs`). Timings are machine-dependent and set no release threshold.
 
 ## Reproduce
 
@@ -23,7 +23,7 @@ Instrumentation has overhead, so its elapsed time and memory are recorded separa
 
 ## Parsed-source reuse
 
-The [follow-up measurements](../benchmarks/performance/after-ast-reuse-2026-12-20.json) record one main AST creation per file across all 16 workloads. The [corpus regression](../tests/core/parsed-source-reuse.test.ts) compares complete public results with and without the reused AST. Files are evaluated sequentially to limit retained AST references.
+Follow-up measurements record one main AST creation per file across all 16 workloads. The [corpus regression](../tests/core/parsed-source-reuse.test.ts) compares complete public results with and without the reused AST. Files are evaluated sequentially to limit retained AST references.
 
 At 1,000 callbacks, the single-sample observations were as follows.
 
@@ -38,7 +38,7 @@ The follow-up also includes a reachability traversal correction made after the b
 
 ## Per-test fact reuse
 
-The [second follow-up](../benchmarks/performance/after-test-facts-2026-12-20.json) records all 16 workloads after TASK-015. Traversals are cached only during one test evaluation and separately for different traversal options. The [regression](../tests/core/test-analysis-facts.test.ts) compares cached and direct traversal results across callback and framework options.
+The second follow-up records all 16 workloads after TASK-015. Traversals are cached only during one test evaluation and separately for different traversal options. The [regression](../tests/core/test-analysis-facts.test.ts) compares cached and direct traversal results across callback and framework options.
 
 The single-sample observations at 1,000 callbacks are shown below.
 
@@ -53,4 +53,4 @@ These measurements compare TASK-014 with TASK-015 on the same machine. Peak RSS 
 
 ## Changed-file selection
 
-Run `node benchmarks/performance/selection.mjs --files 2000 --changed 100 --repetitions 5` after building. The script creates and removes its own temporary Git repository. It compares both scan orders and both membership implementations, checking identical selected paths. The [recorded samples](../benchmarks/performance/selection-2026-12-20.json) have median scan-first and selection-first times of 47.03 ms and 46.20 ms. Membership medians were 0.18 ms for array lookup and 0.05 ms for a Set. The scan order remains unchanged because this sample does not establish a useful benefit and existing error ordering is preserved.
+Run `node benchmarks/performance/selection.mjs --files 2000 --changed 100 --repetitions 5` after building. The script creates and removes its own temporary Git repository. It compares both scan orders and both membership implementations, checking identical selected paths. The recorded samples have median scan-first and selection-first times of 47.03 ms and 46.20 ms. Membership medians were 0.18 ms for array lookup and 0.05 ms for a Set. The scan order remains unchanged because this sample does not establish a useful benefit and existing error ordering is preserved.

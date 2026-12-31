@@ -2,7 +2,7 @@
 
 # 分析性能基线
 
-TASK-013 在复用文件 AST 前测量合成源码审计。[原始数据](../../benchmarks/performance/baseline-2026-12-20.json)记录环境、源码字节数、文件数、重复次数和各次样本。耗时受机器影响，不作为发布阈值。
+TASK-013 在复用文件 AST 前测量合成源码审计。原始数据记录环境、源码字节数、文件数、重复次数和各次样本（可通过 `benchmarks/performance/run.mjs` 复现）。耗时受机器影响，不作为发布阈值。
 
 ## 复现
 
@@ -23,7 +23,7 @@ node benchmarks/performance/run.mjs --repetitions 1 --timeout-ms 300000 --output
 
 ## 复用源码 AST
 
-[复测数据](../../benchmarks/performance/after-ast-reuse-2026-12-20.json)记录了全部 16 组负载每文件一次主 AST 创建。[语料回归](../../tests/core/parsed-source-reuse.test.ts)比较复用与重新解析时的完整公开结果。逐文件评估以限制 AST 引用的保留时间。
+复测数据记录了全部 16 组负载每文件一次主 AST 创建。[语料回归](../../tests/core/parsed-source-reuse.test.ts)比较复用与重新解析时的完整公开结果。逐文件评估以限制 AST 引用的保留时间。
 
 1,000 个回调的单次观测如下。
 
@@ -38,7 +38,7 @@ node benchmarks/performance/run.mjs --repetitions 1 --timeout-ms 300000 --output
 
 ## 复用测试级事实
 
-[第二次复测](../../benchmarks/performance/after-test-facts-2026-12-20.json)记录 TASK-015 后的 16 组负载。遍历结果仅在单次测试评估中缓存，并按遍历选项区分。[回归测试](../../tests/core/test-analysis-facts.test.ts)比较不同回调与框架选项下缓存和直接遍历的结果。
+第二次复测记录 TASK-015 后的 16 组负载。遍历结果仅在单次测试评估中缓存，并按遍历选项区分。[回归测试](../../tests/core/test-analysis-facts.test.ts)比较不同回调与框架选项下缓存和直接遍历的结果。
 
 1,000 个回调的单次观测如下。
 
@@ -53,4 +53,4 @@ node benchmarks/performance/run.mjs --repetitions 1 --timeout-ms 300000 --output
 
 ## 变更文件筛选
 
-构建后运行 `node benchmarks/performance/selection.mjs --files 2000 --changed 100 --repetitions 5`。脚本创建并删除自己的临时 Git 仓库，比较两种扫描顺序和成员判断实现，并校验所选路径一致。[测量样本](../../benchmarks/performance/selection-2026-12-20.json)中，先扫描和先筛选的中位耗时分别为 47.03 毫秒和 46.20 毫秒。数组查找与 Set 的中位耗时分别为 0.18 毫秒和 0.05 毫秒。该样本未显示足够的扫描顺序收益，保留现有顺序以维持错误处理顺序。
+构建后运行 `node benchmarks/performance/selection.mjs --files 2000 --changed 100 --repetitions 5`。脚本创建并删除自己的临时 Git 仓库，比较两种扫描顺序和成员判断实现，并校验所选路径一致。测量样本中，先扫描和先筛选的中位耗时分别为 47.03 毫秒和 46.20 毫秒。数组查找与 Set 的中位耗时分别为 0.18 毫秒和 0.05 毫秒。该样本未显示足够的扫描顺序收益，保留现有顺序以维持错误处理顺序。

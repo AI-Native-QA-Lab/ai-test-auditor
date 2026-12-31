@@ -75,7 +75,7 @@
     "rationale": "An unawaited asynchronous matcher cannot establish synchronous catch evidence"
   },
   "reg-shared-assertion": {
-    "origin": "tests/reproductions/ownership.mjs",
+    "origin": "tests/core/identity-v1-compatibility.test.ts",
     "category": "compatibility",
     "rationale": "Two tests call a shared assertion helper without a deterministic finding"
   },

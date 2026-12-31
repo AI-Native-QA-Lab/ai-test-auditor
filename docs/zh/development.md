@@ -37,7 +37,7 @@ git diff --check
 `npm run format` 会改写文件；验证使用 `format:check`。生成的 `dist/` 被忽略；CLI 检查前应重建。
 `vitest.config.ts` 将本地测试发现限制为 `tests/**/*.test.ts`，并排除托管的 `.worktrees/**`；benchmark 源码仍是静态 fixture，不会作为测试执行。
 
-复现尚未解决的 v1 归属限制：先运行 `npm run build`，再运行 `node tests/reproductions/ownership.mjs`。此纯源码检查会输出 review、decision 和 gate 的退出码，当前因未解决的案例返回 `1`。
+v1 归属限制与失败关闭拒绝行为由 `tests/core/identity-v1-compatibility.test.ts` 与 `tests/core/cli-chain.test.ts` 覆盖。
 
 v1.2 目录目标是 10 条 Unit、10 条 API、10 条 E2E 规则，另有 Parser。`npm run benchmark` 只报告 fixture 一致性。
 
