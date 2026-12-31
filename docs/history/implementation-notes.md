@@ -1,5 +1,58 @@
 # 实施经验
 
+## 2026-12-31 v1.5 Evidence Contract 完整收口（HTML 双语投影与 XSS 安全）
+
+按用户要求完成 v1.5 最后一个切片（HTML 证据投影）：
+
+1. 在 `src/reporters.ts` 中抽离 `groupEvidenceRecords` 统一文本与 HTML 的确定性分组排序，新增 `renderEvidenceHtmlSection`（独立 `<section id="external-evidence">`，双语标题与仅建议声明、全字段 `escapeHtml` 防 XSS、支持空证据与解析诊断状态），通过 `renderHtml` 传入 `src/report-ownership.ts` 的 `renderOwnedHtml`（无证据时 HTML 逐字节不变）。
+2. 在 `src/cli.ts` 放开 `--schema-version 2 --format html --evidence ...`，接入 `renderHtml`；在 `tests/core/evidence-projection.test.ts` 覆盖中英文 HTML 渲染、`<script>`/`<img>` XSS 转义、空证据与 `PARSER001` 解析诊断状态。
+3. 同步更新双语 `docs/evidence-contract.md`、`docs/zh/evidence-contract.md`、`docs/roadmap.md`、`docs/zh/roadmap.md`。
+
+## 2026-12-31 node:assert strict、CaseBlock/ModuleBlock 回调解析与外层 helper 绑定保留（第五轮多 Agent 开发）
+
+针对第四轮 [Node/Callback Auditor] 确认的三项 P1/P2 问题，按 TDD 先在 `tests/core/audit.test.ts` 新增 3 项端到端失败测试观察 RED，再完成最小化修复：
+
+1. `node:assert` `strict` 形态识别（`src/core/native-assertions.ts`）：支持 `assert.strict.equal(...)`、`assert.strict(...)`、`require('node:assert').strict` 及 `node:assert/strict` 的 `strict` 命名绑定，并同步检测 `assert.strict` 及其子方法覆写。
+2. `resolveLocalCallback` 补齐 `CaseBlock`（`switch`）与 `ModuleBlock`（`namespace`）作用域（`src/core/callback-resolution.ts`、`src/core/scope-analysis.ts`）：防止 `switch` / `namespace` 内局部 helper 穿透绑定到外层假断言函数，同时支持解析 `switch` 分支内定义的局部 helper。
+3. `visibleNativeAssertionBindingsAt` 保留外层 helper 可见绑定（`src/core/extractor.ts`）：在回调外层节点（`callback.parent ?? callback`）而非 `callback.body` 过滤绑定，由 `nodeAssertionName` 在各调用点按 `isShadowedAtNode` 精确判定，避免测试内 `const ok = ...` 抹除顶层 helper 中的 `node:assert` 断言。
+
+## 2026-12-31 UT012 裸 expect 与 E2E007/E2E008/E2E009 漏报修复（第四轮多 Agent 开发）
+
+经第四轮只读静态分析审计发现三处高频 AI 测试漏报，按 TDD 新增 6 项失败用例观察 RED 后完成最小化修复：
+
+1. `UT012` 补齐 `await expect(...)` 及仅带 `.not`/`.resolves`/`.rejects` 的裸 `expect` 检测（`src/rules/utils.ts`）：在 `bareExpectCalls` 解包循环中纳入 `AwaitExpression` 与修饰符属性访问，防止此类无效断言逃逸为 `UNASSESSED`。
+2. `E2E009` 覆盖 `const` Locator 变量上的未 `await` 页面动作（`src/rules/e2e.ts`）：在 `isUnawaitedPageAction` 中复用 `isPageOrLocatorExpression`，捕获 `const btn = page.getByRole(...); btn.click();`。
+3. `E2E007` 与 `E2E008` 解耦并补齐异步修饰符（`src/rules/e2e.ts`）：`E2E007` 覆盖条件分支内的所有已识别 `expect` 断言，`E2E008` 补充捕获未 `await` 的 `.resolves`/`.rejects` 异步断言。
+
+## 2026-12-31 Playwright suite 提取、API/E2E 误报收窄与排序兜底（第三轮多 Agent 开发）
+
+结合第二轮复核遗留的 2 项 P2 与第三路只读静态分析审计新发现的 3 项问题，按 TDD 新增 4 项失败测试观察 RED 后完成修复：
+
+1. Playwright suite 提取补齐（`src/core/extractor.ts`、`tests/core/extractor.test.ts`）：在 `suiteRegistrationModifiers` 补充 `serial`、`parallel`、`fixme`，消除 `test.describe.serial/parallel/fixme` 内测试（含 `FAKE` 测试）被静默漏检的问题。
+2. `API001` / `E2E002` / `E2E010` 补齐 `hasCompleteAssertions()` 守卫（`src/rules/api.ts`、`src/rules/e2e.ts`）：避免含 `assert.ok(val, 'msg')`、`assert.rejects(...)` 等其他 `node:assert` 断言的测试被误报为“仅校验 status/URL/空 UI”。
+3. `E2E005` 排除 Playwright 非 CSS 引擎选择器（`src/rules/e2e.ts`）：在 `isUnstableSelector` 中放行 `text=`、`role=`、`data-testid=`、`data-test-id=`、`data-test=`、`internal:`，避免 `text=Sign in`、`text=Order #123` 被误判为不稳定 CSS 选择器。
+4. `statementMayExitEarly` 区分嵌套 `switch`/循环内无标签 `break`/`continue`（`src/rules/callback-execution.ts`）：不将内层 `switch` 的 `break;` 误判为外层函数块提前退出。
+5. `renderEvidenceTextLines` 补齐 `provenance.sourcePath`/`sourceLines`/`confidence.level`/`summary` 排序兜底键（`src/reporters.ts`），保证跨文件同 `producer@version` 与同 `record.id` 时仍严格全序。
+
+## 2026-12-31 静态规则准确性与 v1.5 证据契约验收补齐（第二轮多 Agent 复核）
+
+经两路只读子 Agent 并行审计静态规则边界与 v1.5 Evidence Contract 验收缺口，按 TDD 先新增 7 项失败用例观察 RED，随后最小化修复并同步双语规则文档：
+
+1. `UT008`/`E2E006` 排除 `expect.soft`（`src/rules/utils.ts`、`src/rules/unit.ts`、`src/rules/e2e.ts`）：在 `Assertion` 记录 `isSoft`，避免 Vitest/Playwright 不抛异常的软断言在空 `catch` 中误报 `FAKE`（降为 `WEAK`）。
+2. 本地 Helper 守卫提前退出传播（`src/rules/callback-execution.ts`）：在 `localHelperCallbackInvocation` 中对块与 `switch` 子句语句顺序追踪 `statementMayExitEarly`，使 `if (!ok) return; cb();` 之后的回调调用正确保持 `uncertain`（`WEAK`），不再误报 `UT002` `FAKE` 或漏报 `UT001` `WEAK`。
+3. `E2E006` 补全普通 `expect` 吞异常检测（`src/rules/e2e.ts`）：先检查空 `catch` 是否吞掉任意可达非软断言，再对 `WEAK` 回退检查 `containsPlaywrightCall`，消除 Playwright E2E 测试中 `try { expect(title).toBe('Dashboard'); } catch {}` 的 `FAKE` 漏报。
+4. `UT011` 收窄至正向等值比较（`src/rules/utils.ts`、`src/rules/unit.ts`）：为 `node:assert` 否定比较方法标记 `isNegated: true`，并在 `UT011` 补充 `isEquality`，消除 `assert.notStrictEqual(nextId(), nextId())` 与 `expect(nextId()).toBeLessThan(nextId())` 的 `WEAK` 误报。
+5. v1.5 证据投影确定性与验收补齐（`src/reporters.ts`、`src/cli.ts`、`tests/core/evidence-projection.test.ts`）：同 `kind` 组内按确定性字段排序（与 `--evidence` 顺序和 `generatedAt` 无关）；`protectEvidenceInputs` 拒绝重复 `--evidence` 文件并容错目录内断链；补齐 `review -> decision -> gate` 端到端不变性、`INVALID` 解析诊断 + `--evidence` 及 `--format json` 失败关闭回归。
+
+## 2026-12-31 多 Agent 复核后的 P1/P2 修复与加固
+
+经双视角代码与契约复核后，按 TDD 先补失败测试（确认 8 项 RED）再做最小修复，覆盖以下四类问题：
+
+1. `src/rules/source-flow.ts`：`isLocallyReachable` 在 `ts.CaseClause` 上检查 `parent.statements` 前序中断语句时，排除 `current === parent.expression`，避免将 `case <expr>:` 表达式中可达的断言或 Helper 回调误判为不可达（防止 `UT001` `FAKE` 误报）。
+2. `src/core/evidence.ts`：`loadEvidenceEnvelope` 改用 `open` + `handle.stat()`（校验 `isFile()` 与 `size <= 16 MiB`）+ 受限分块读取，消除非普通文件阻塞/OOM 风险与 `stat`/`readFile` TOCTOU；`requireGeneratedAt` 增加显式日历日期/闰年与 `00–23` 小时校验，拒绝 `Date.parse` 静默进位的非法时间戳（如 2 月 30 日、24 点）；`requireObject` 与 `requireExactKeys` 限制为 plain object 并使用 `Object.hasOwn`，拒绝原型链继承属性绕过。
+3. `src/cli.ts` 与 `src/reporters.ts`：新增 `protectEvidenceInputs` 在加载证据前拦截 `--evidence` 与显式输入或已发现测试文件的路径/inode 冲突（退出码 `2`）；放开无 `--evidence` 时的 `--schema-version 2 --format text` 以保持增删证据的退出码不变性；文本证据分组改用确定性码元排序并对单行字段折叠换行符。
+4. 双语文档同步：修正 `docs/zh/evidence-contract.md` 三处指向英文文档的站内链接为中文目标与锚点，并清理 `docs/roadmap.md` / `docs/zh/roadmap.md` 中 `TASK-003` 残留的 v1.2.2 阻塞表述。
+
 ## 2026-12-31 v1.5 首个切片：Evidence schema 校验器与 fixtures
 
 按已记录的评审决定实施首个切片（报告投影与 `--evidence` CLI 参数后置）：新增 `src/core/evidence.ts`，提供严格结构校验（任意层级未知字段、必填字段、类型与版本）、定版边界（记录 ≤10,000、`id` ≤128、`summary` ≤500、producer 字段 ≤128、文件 ≤16 MiB 且先行限长）、记录 `kind` 的 producer 命名空间校验、重复 `id` 拒绝、只支持 v2 `testId` 的 `subject`、只含裸级别的 `confidence`、强制 `provenance`（含可选有序行范围）与可选 envelope 级 RFC 3339 `generatedAt`；文件加载对缺失/不可读、无效 JSON 与超限文件统一抛出 `EvidenceError`，不降级部分结果。因投影尚未接入，静态输出不变性天然保持；CLI 暂不暴露 `--evidence`，避免先行出现会忽略输入的死参数。TDD：先写 `tests/core/evidence.test.ts` 并观察模块缺失 RED，再实现转绿，43 项（6 种 producer、30 余无效用例、加载与限长）全部通过。双语证据契约与 Roadmap 状态同步更新；本切片仅新增库模块与测试，无既有行为变更。
@@ -474,3 +527,14 @@ PR #19 描述已更新至提交 `17b43c70feff6cee6b906ea7331485b920ab5d8c`，包
 逐项复核 v1.2.2 与 v1.3 的里程碑验收标准，对已有 task 证据的安全修复、API010、快照契约、验证、完整归属/CLI 矩阵、规则与 Benchmark、性能、发现范围以及报告/双语材料标记完成。v1.2.2 发布决策、TASK-031 的共享 Helper 例外或修订计划，以及 TASK-030 版本结论继续未完成。
 
 TASK-025 增加同行测试共享 FAKE Helper 的退出码行：Review `1`、Decision `2`、Gate `2`；移除“TASK-003 完成后再验证”的过期说明。TASK-024 的远端验收证据更新为提交 `85203fc` 的 Node.js 20 CI run 72。上述变更只校准计划状态与说明，不修改运行行为；双语 Roadmap 的验收项和退出码表保持对应。
+
+## 2026-12-31 v1.5 证据投影切片本地实施
+
+在 `src/core/evidence.ts`、`src/cli.ts` 和 `src/reporters.ts` 本地实施 v1.5 证据投影切片：
+
+- `validateEvidenceSubjects` 对全部外部证据记录的 `subject.testId` 执行失败关闭校验，未知 `testId` 抛出 `EvidenceError`。
+- `ata review` 新增可重复参数 `--evidence <path>`，要求 `--schema-version 2`，并将全部证据路径纳入 `protectReportInputs` 输出碰撞保护；`EvidenceError` 统一映射为退出码 `2`。
+- `--format text` 允许在提供 `--evidence` 时配合 `--schema-version 2` 输出中英文独立的 `External evidence` / `外部证据` 章节（按 `kind` 分组展示 producer、confidence、provenance、testId 与 summary，空记录 envelope 展示明确提示）；未传 `--evidence` 时文本输出保持逐字节不变。
+- `--format json` 保持逐字节不变（绝不嵌入外部证据），退出码严格由静态 `result.summary` 决定；`--format html` 与 `--evidence` 组合显式抛出 `EvidenceError` 并退出 `2`（HTML 证据投影仍后置）。
+
+TDD：先编写 `tests/core/evidence-projection.test.ts` 并运行 `npx vitest run tests/core/evidence-projection.test.ts`，观察到 7 项预期 RED 失败（缺少 `validateEvidenceSubjects` 与未知参数 `--evidence`）；完成实现后同命令通过 7/7 GREEN。双语 `evidence-contract.md` 与 `roadmap.md` 已同步更新。

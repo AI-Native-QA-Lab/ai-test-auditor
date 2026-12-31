@@ -261,12 +261,60 @@ function localHelperCallbackInvocation(
       return;
     }
 
+    if (ts.isBlock(node) || ts.isCaseOrDefaultClause(node)) {
+      if (ts.isCaseClause(node)) {
+        inspect(node.expression, conditional);
+      }
+      let statementConditional = conditional;
+      for (const statement of node.statements) {
+        inspect(statement, statementConditional);
+        if (statementMayExitEarly(statement)) {
+          statementConditional = true;
+        }
+      }
+      return;
+    }
+
     ts.forEachChild(node, (child) => inspect(child, conditional));
   }
 
   inspect(callbackBody, false);
   if (guaranteed) return 'guaranteed';
   return possible ? 'uncertain' : 'not-invoked';
+}
+
+function statementMayExitEarly(statement: ts.Statement): boolean {
+  let found = false;
+  function visit(node: ts.Node, inLoop: boolean, inSwitch: boolean): void {
+    if (found || ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node) || ts.isThrowStatement(node)) {
+      found = true;
+      return;
+    }
+    if (ts.isBreakStatement(node)) {
+      if (node.label || (!inLoop && !inSwitch)) {
+        found = true;
+      }
+      return;
+    }
+    if (ts.isContinueStatement(node)) {
+      if (node.label || !inLoop) {
+        found = true;
+      }
+      return;
+    }
+    const nextInLoop =
+      inLoop ||
+      ts.isForStatement(node) ||
+      ts.isForInStatement(node) ||
+      ts.isForOfStatement(node) ||
+      ts.isWhileStatement(node) ||
+      ts.isDoStatement(node);
+    const nextInSwitch = inSwitch || ts.isSwitchStatement(node);
+    ts.forEachChild(node, (child) => visit(child, nextInLoop, nextInSwitch));
+  }
+  visit(statement, false, false);
+  return found;
 }
 
 function isFastCheckPropertyCallback(callback: ts.Node): boolean {

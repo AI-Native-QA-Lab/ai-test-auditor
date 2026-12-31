@@ -25,6 +25,7 @@ export interface Assertion {
   readonly actual: ts.Expression;
   readonly matcherName: string;
   readonly isNegated: boolean;
+  readonly isSoft: boolean;
   readonly isPolled: boolean;
   readonly pollResultKnown: boolean;
   readonly hasPromiseModifier: boolean;
@@ -32,6 +33,7 @@ export interface Assertion {
 
 interface ExpectFactoryCall {
   readonly actual: ts.Expression | undefined;
+  readonly isSoft: boolean;
   readonly isPolled: boolean;
   readonly pollResultKnown: boolean;
 }
@@ -148,7 +150,11 @@ export function bareExpectCalls(
       ts.isParenthesizedExpression(expression.parent) ||
       ts.isAsExpression(expression.parent) ||
       ts.isTypeAssertionExpression(expression.parent) ||
-      ts.isNonNullExpression(expression.parent)
+      ts.isNonNullExpression(expression.parent) ||
+      ts.isAwaitExpression(expression.parent) ||
+      (ts.isPropertyAccessExpression(expression.parent) &&
+        expression.parent.expression === expression &&
+        ['not', 'resolves', 'rejects'].includes(expression.parent.name.text))
     )
       expression = expression.parent;
     const parent = expression.parent;
@@ -351,6 +357,7 @@ export function assertions(
         actual: matcher.arguments[0]!,
         matcherName,
         isNegated: false,
+        isSoft: false,
         isPolled: false,
         pollResultKnown: false,
         hasPromiseModifier: false,
@@ -369,7 +376,14 @@ export function assertions(
       expected,
       actual,
       matcherName,
-      isNegated: false,
+      isNegated: [
+        'notEqual',
+        'notStrictEqual',
+        'notDeepEqual',
+        'notDeepStrictEqual',
+        'doesNotMatch',
+      ].includes(matcherName),
+      isSoft: false,
       isPolled: false,
       pollResultKnown: false,
       hasPromiseModifier: false,
@@ -577,6 +591,7 @@ export function expectAssertionForMatcher(
     actual: factory.actual,
     matcherName: matcher.expression.name.text,
     isNegated,
+    isSoft: factory.isSoft,
     isPolled: factory.isPolled,
     pollResultKnown: factory.pollResultKnown,
     hasPromiseModifier,
@@ -601,16 +616,18 @@ function expectFactoryCall(
 ): ExpectFactoryCall | undefined {
   const actual = call.arguments[0];
   if (isExpectReference(call.expression, expectBindings)) {
-    return { actual, isPolled: false, pollResultKnown: false };
+    return { actual, isSoft: false, isPolled: false, pollResultKnown: false };
   }
 
   if (framework !== 'vitest' && framework !== 'playwright') return undefined;
   let callee = call.expression;
   let isExpectFactory = false;
+  let isSoft = false;
   let isPolled = false;
   while (ts.isPropertyAccessExpression(callee)) {
     if (callee.name.text === 'soft' || callee.name.text === 'poll') {
       isExpectFactory = true;
+      if (callee.name.text === 'soft') isSoft = true;
       if (callee.name.text === 'poll') isPolled = true;
       callee = callee.expression;
     } else {
@@ -626,6 +643,7 @@ function expectFactoryCall(
     isPolled && actual ? pollingResultExpression(actual) : undefined;
   return {
     actual: pollResult?.expression ?? actual,
+    isSoft,
     isPolled,
     pollResultKnown: pollResult !== undefined,
   };

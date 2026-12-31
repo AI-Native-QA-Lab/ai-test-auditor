@@ -397,7 +397,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - Type · Implementation
 - Risk · High · Incorrect ownership can invalidate decisions and gates.
 - Estimate · 1–2 person-days
-- Dependencies · [TASK-001](#task-001), [TASK-002](#task-002), [TASK-031](#task-031) for the v1 characterization. The v1.2.2 exception remains a release blocker.
+- Dependencies · [TASK-001](#task-001), [TASK-002](#task-002), [TASK-031](#task-031) for the v1 characterization (per the 2026-12-31 revised release plan, standalone v1.2.2 is folded into v1.3).
 
 **Implementation**
 
@@ -830,7 +830,7 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 **Design gate:** independent design approval is required before implementation.
 
-Draft design: [Evidence contract proposal](./evidence-contract.md) (review decisions recorded 2026-12-31; schema validator and fixtures implemented locally, reporter projection deferred).
+Contract & implementation: [Evidence contract](./evidence-contract.md) (implemented locally: schema validator, fixtures, repeatable `--evidence` CLI flag, input/output collision safety, fail-closed `testId` resolution, bilingual text & HTML projection, and end-to-end invariance regressions).
 
 Define a versioned, source-attributed external-evidence envelope for semantic, mutation, runtime, coverage, requirement, and change inputs. It must preserve provenance, confidence, and schema validation. External evidence can be displayed or prioritized, but must never rewrite deterministic findings, classifications, FTR, Trust Score, exit semantics, or gate inputs.
 

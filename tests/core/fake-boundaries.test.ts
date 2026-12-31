@@ -52,8 +52,132 @@ it.each([
 it.each([
   'switch (mode) { case "a": expect(1).toBe(1); break; }',
   'switch (mode) { default: expect(1).toBe(1); return; }',
+  'switch (mode) { case (expect(1).toBe(1), "a"): break; }',
 ])('retains reachable assertions in switch clauses: %s', (body) => {
   expect(classifications(body, 'UT002')).toEqual(['FAKE']);
+});
+
+it('retains a reachable helper callback in a switch case expression', () => {
+  const body =
+    'function invoke(cb) { switch (mode) { case cb(): break; } } invoke(() => { expect(1).toBe(1); });';
+  expect(classifications(body, 'UT002')).not.toContain('FAKE');
+  expect(classifications(body, 'UT001')).toEqual(['WEAK']);
+});
+
+it('keeps a helper callback after a guard-clause early return uncertain', () => {
+  const fakeBody =
+    'function runIf(ok, cb) { if (!ok) return; cb(); } runIf(false, () => { expect(1).toBe(1); });';
+  expect(classifications(fakeBody, 'UT002')).not.toContain('FAKE');
+  expect(classifications(fakeBody, 'UT001')).toEqual(['WEAK']);
+
+  const realBody =
+    'function runIf(ok, cb) { if (!ok) return; cb(); } runIf(cond, () => { expect(actual).toBe(expected); });';
+  expect(classifications(realBody, 'UT001')).toEqual(['WEAK']);
+});
+
+it('does not treat unlabeled break inside a nested switch as early exit for subsequent helper calls', () => {
+  const body =
+    'function run(mode, cb) { switch (mode) { case "a": work(); break; default: other(); break; } cb(); } run(mode, () => { expect(1).toBe(1); });';
+  expect(classifications(body, 'UT002')).toEqual(['FAKE']);
+});
+
+it('does not treat expect.soft inside empty catch as FAKE for UT008 or E2E006', () => {
+  expect(
+    classifications(
+      'try { expect.soft(actual).toBe(expected); } catch {}',
+      'UT008',
+    ),
+  ).toEqual(['WEAK']);
+
+  expect(
+    classifications(
+      "try { await expect.soft(page.getByText('Done')).toBeVisible(); } catch {}",
+      'E2E006',
+      { framework: 'playwright', type: 'e2e' },
+    ),
+  ).toEqual(['WEAK']);
+});
+
+it('flags E2E006 FAKE when an empty catch swallows an ordinary expect assertion in an E2E test', () => {
+  expect(
+    classifications(
+      "const title = await page.title(); try { expect(title).toBe('Dashboard'); } catch {}",
+      'E2E006',
+      { framework: 'playwright', type: 'e2e' },
+    ),
+  ).toEqual(['FAKE']);
+});
+
+it('does not flag UT011 for negated node:assert or non-equality comparisons', () => {
+  expect(
+    classifications('assert.notStrictEqual(nextId(), nextId());', 'UT011', {
+      framework: 'node-test',
+      nativeAssertionBindings: [{ localName: 'assert', kind: 'namespace' }],
+    }),
+  ).toEqual([]);
+
+  expect(
+    classifications('expect(nextId()).toBeLessThan(nextId());', 'UT011'),
+  ).toEqual([]);
+});
+
+it('does not flag API001 when a test also has other node:assert assertions', () => {
+  const body =
+    "const response = await fetch('/items'); assert.strictEqual(response.status, 201); assert.ok(response.headers.get('location'), 'Location required');";
+  expect(
+    classifications(body, 'API001', {
+      framework: 'node-test',
+      type: 'api',
+      nativeAssertionBindings: [{ localName: 'assert', kind: 'namespace' }],
+    }),
+  ).toEqual([]);
+});
+
+it('does not flag E2E005 for Playwright text/role/data-testid selector engines with spaces or #', () => {
+  expect(
+    classifications(
+      "await page.locator('text=Sign in').click(); await page.locator('text=Order #123').click(); await expect(page.getByText('Done')).toBeVisible();",
+      'E2E005',
+      { framework: 'playwright', type: 'e2e' },
+    ),
+  ).toEqual([]);
+});
+
+it.each([
+  'await expect(fetchValue());',
+  'await expect.poll(() => getStatus());',
+  'expect(result).not;',
+  'await expect(promise).resolves;',
+])('flags UT012 FAKE for awaited or modifier-only bare expect: %s', (body) => {
+  expect(classifications(body, 'UT012')).toEqual(['FAKE']);
+});
+
+it('flags E2E009 for unawaited actions on const Locator variables', () => {
+  expect(
+    classifications(
+      "const submitButton = page.getByRole('button', { name: 'Submit' }); submitButton.click(); await expect(page.getByText('Saved')).toBeVisible();",
+      'E2E009',
+      { framework: 'playwright', type: 'e2e' },
+    ),
+  ).toEqual(['WEAK']);
+});
+
+it('flags E2E008 for unawaited .resolves/.rejects assertions and E2E007 for conditional ordinary expect in E2E tests', () => {
+  expect(
+    classifications(
+      "expect(page.title()).resolves.toBe('Dashboard');",
+      'E2E008',
+      { framework: 'playwright', type: 'e2e' },
+    ),
+  ).toEqual(['FAKE']);
+
+  expect(
+    classifications(
+      "const title = await page.title(); if (ready) { expect(title).toBe('Dashboard'); }",
+      'E2E007',
+      { framework: 'playwright', type: 'e2e' },
+    ),
+  ).toEqual(['WEAK']);
 });
 
 it.each([

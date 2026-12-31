@@ -2,7 +2,7 @@
 
 # Evidence contract proposal (v1.5)
 
-**Status: draft for independent review; review decisions recorded on 2026-12-31. The schema validator and fixtures are implemented locally (`src/core/evidence.ts`); reporter projection and the `--evidence` CLI flag are deferred to a later approved slice.** This proposal defines how future semantic, mutation, runtime, coverage, requirement, and change inputs could be attached to a static audit without changing any static conclusion. Projection implementation still requires separate approval of this contract. See the [roadmap](./roadmap.md#v15--evidence-contract).
+**Status: implemented locally (`src/core/evidence.ts`, `src/cli.ts`, `src/reporters.ts`, `src/report-ownership.ts`).** Review decisions were recorded on 2026-12-31, and the schema validator, fixtures, repeatable `--evidence` CLI flag, input/output collision safety, fail-closed `testId` resolution, bilingual text & HTML evidence projection (with HTML escaping, empty-evidence, and parser-diagnostic states), and end-to-end `review -> decision -> gate` invariance regressions are implemented and verified. See the [roadmap](./roadmap.md#v15--evidence-contract).
 
 ## Current boundary and evidence
 

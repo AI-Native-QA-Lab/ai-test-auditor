@@ -2,7 +2,7 @@
 
 # 证据契约提案（v1.5）
 
-**状态：独立评审草案；2026-12-31 已记录评审决定。schema 校验器与 fixtures 已在本地实施（`src/core/evidence.ts`），报告投影与 `--evidence` CLI 参数后置到后续获批切片。** 本提案定义未来 semantic、mutation、runtime、coverage、requirement、change 等输入如何挂接到静态审计结果上，同时不改变任何静态结论。投影实施仍必须单独批准本契约。见[迭代计划](../roadmap.md#v15--evidence-contract)。
+**状态：已在本地完整实施（`src/core/evidence.ts`、`src/cli.ts`、`src/reporters.ts`、`src/report-ownership.ts`）。** 2026-12-31 记录评审决定后，已完成 schema 校验器、fixtures、可重复 `--evidence` CLI 参数、输入/输出路径冲突保护、fail-closed `testId` 校验、双语文本与 HTML 证据投影（含 HTML 转义、空证据与解析诊断状态）以及端到端 `review -> decision -> gate` 不变性回归。见[迭代计划](./roadmap.md#v15evidence-contract)。
 
 ## 当前边界与依据
 
@@ -47,7 +47,7 @@
 ```
 
 - `producer.kind` 取值之一：`semantic`、`mutation`、`runtime`、`coverage`、`requirement`、`change`。`name` 与 `version` 标识生产工具。记录的 `kind` 必须使用生产方命名空间，例如 `mutation.survived` 或 `runtime.result`。
-- `subject` 引用的是测试，而不是 finding，只携带 schema v2 的 `testId`。不支持 v1 文件/行关联：行范围通常无法唯一标识测试（见[测试身份契约](../test-identity.md)），接受它必然需要猜测。
+- `subject` 引用的是测试，而不是 finding，只携带 schema v2 的 `testId`。不支持 v1 文件/行关联：行范围通常无法唯一标识测试（见[测试身份契约](./test-identity.md)），接受它必然需要猜测。
 - `summary` 是生产方提供的有界可读文本。审计器只校验其边界，不解释其内容。
 - `confidence` 只携带 `level`（`high`/`medium`/`low`），描述生产方对自身记录的置信程度。没有理由文本，置信度也永远不提升或降低静态分类。
 - `provenance` 指明声明来源（源文件，以及已知时的源行范围）。没有来源的记录无效：无归属的声明不得展示。
@@ -88,4 +88,4 @@
 5. **第一个实施切片：** 只做 schema 校验器与 fixtures，报告投影后置到后续获批切片。
 6. **时间戳：** 允许可选的 envelope 级信息性 `generatedAt`，绝不影响排序、校验或门禁。
 
-记录以上决定本身不构成实施批准，也不增加发布承诺、适配器或排期任务。[v2.1 API 场景可追溯性提案](../roadmap.md#v21-proposal-api-scenario-traceability-under-review)依赖本契约，但仍独立保持待审状态。
+记录以上决定本身不构成实施批准，也不增加发布承诺、适配器或排期任务。[v2.1 API 场景可追溯性提案](./roadmap.md#v21-提案api-场景追溯待审)依赖本契约，但仍独立保持待审状态。

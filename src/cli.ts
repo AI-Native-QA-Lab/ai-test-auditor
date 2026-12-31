@@ -22,6 +22,12 @@ import {
 } from './reporters.js';
 import { SemanticReportError, loadSemanticReport } from './core/semantic.js';
 import { MutationReportError, loadMutationReport } from './core/mutation.js';
+import {
+  EvidenceError,
+  loadEvidenceEnvelope,
+  validateEvidenceSubjects,
+  type EvidenceEnvelope,
+} from './core/evidence.js';
 import { PolicyError } from './core/policy.js';
 import { BaselineError } from './core/baseline.js';
 import {
@@ -101,6 +107,12 @@ export async function runCli(
       '--mutation-report <path>',
       'versioned offline mutation-evidence JSON',
     )
+    .option(
+      '--evidence <path>',
+      'versioned offline external-evidence envelope JSON (repeatable)',
+      (value: string, previous: string[]) => [...previous, value],
+      [] as string[],
+    )
     .option('--policy <path>', 'versioned advisory policy JSON')
     .option('--baseline <path>', 'versioned advisory finding-baseline JSON')
     .addOption(
@@ -142,15 +154,15 @@ export async function runCli(
           readonly changedSince?: string;
           readonly semanticReport?: string;
           readonly mutationReport?: string;
+          readonly evidence: readonly string[];
           readonly policy?: string;
           readonly baseline?: string;
         },
       ) => {
         const locale = parseReportLocale(options.locale);
-        if (options.schemaVersion === '2' && options.format === 'text') {
-          throw new InputPathError(
-            'Schema version 2 requires JSON or HTML output.',
-          );
+        const hasEvidence = options.evidence.length > 0;
+        if (hasEvidence && options.schemaVersion !== '2') {
+          throw new EvidenceError('Evidence requires --schema-version 2.');
         }
         const sources = new Map<string, string>();
         const result = await auditPath(inputPath, {
@@ -172,13 +184,32 @@ export async function runCli(
         const mutation = options.mutationReport
           ? await loadMutationReport(options.mutationReport)
           : undefined;
+        const evidence: EvidenceEnvelope[] = [];
+        if (options.evidence.length > 0) {
+          await protectEvidenceInputs(inputPath, options.evidence);
+        }
+        for (const path of options.evidence) {
+          evidence.push(await loadEvidenceEnvelope(path));
+        }
+        if (evidence.length > 0) {
+          validateEvidenceSubjects(evidence, result.tests);
+        }
         const rendered = { ...result, semantic, mutation };
         const text =
           options.format === 'json'
             ? renderJson(rendered)
             : options.format === 'html'
-              ? renderHtml(rendered, locale, sources)
-              : renderText(rendered, locale);
+              ? renderHtml(
+                  rendered,
+                  locale,
+                  sources,
+                  evidence.length > 0 ? evidence : undefined,
+                )
+              : renderText(
+                  rendered,
+                  locale,
+                  evidence.length > 0 ? evidence : undefined,
+                );
         const outputPath =
           options.output ?? defaultReportOutputPath(options.format, locale);
         if (outputPath) {
@@ -188,6 +219,7 @@ export async function runCli(
             options.baseline,
             options.semanticReport,
             options.mutationReport,
+            ...options.evidence,
           ]);
           await writeReport(outputPath, text);
           if (options.printOutputPath)
@@ -279,6 +311,10 @@ export async function runCli(
       io.stderr(`Error: ${error.message}\n`);
       return 2;
     }
+    if (error instanceof EvidenceError) {
+      io.stderr(`Error: ${error.message}\n`);
+      return 2;
+    }
     if (error instanceof PolicyError) {
       io.stderr(`Error: ${error.message}\n`);
       return 2;
@@ -300,6 +336,65 @@ export async function runCli(
       return 2;
     }
     throw error;
+  }
+}
+
+async function protectEvidenceInputs(
+  inputPath: string,
+  evidencePaths: readonly string[],
+): Promise<void> {
+  try {
+    const input = await stat(inputPath);
+    const discovered = input.isDirectory() ? await scanFiles(inputPath) : [];
+    const protectedTargets = [inputPath, ...discovered];
+    const targetStats = await Promise.all(
+      protectedTargets.map(async (target) => {
+        const stats = await stat(target).catch((error: unknown) => {
+          if (isFileSystemError(error) && error.code === 'ENOENT') {
+            return undefined;
+          }
+          throw error;
+        });
+        return { path: target, resolved: resolve(target), stats };
+      }),
+    );
+    const seenResolved = new Set<string>();
+    const seenInodes = new Set<string>();
+    for (const evidencePath of evidencePaths) {
+      const evidenceResolved = resolve(evidencePath);
+      const evidenceStats = await stat(evidencePath).catch(() => undefined);
+      const inodeKey =
+        evidenceStats !== undefined && evidenceStats.ino !== 0
+          ? `${evidenceStats.dev}:${evidenceStats.ino}`
+          : undefined;
+      if (
+        seenResolved.has(evidenceResolved) ||
+        (inodeKey !== undefined && seenInodes.has(inodeKey))
+      ) {
+        throw new InputPathError(`Duplicate evidence path: ${evidencePath}`);
+      }
+      seenResolved.add(evidenceResolved);
+      if (inodeKey !== undefined) seenInodes.add(inodeKey);
+
+      for (const target of targetStats) {
+        if (
+          evidenceResolved === target.resolved ||
+          (evidenceStats !== undefined &&
+            target.stats !== undefined &&
+            evidenceStats.ino !== 0 &&
+            evidenceStats.dev === target.stats.dev &&
+            evidenceStats.ino === target.stats.ino)
+        ) {
+          throw new InputPathError(
+            `Evidence path conflicts with input: ${evidencePath}`,
+          );
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof InputPathError) throw error;
+    if (!isFileSystemError(error)) throw error;
+    throw new InputPathError(`Input path cannot be read: ${inputPath}`);
   }
 }
 

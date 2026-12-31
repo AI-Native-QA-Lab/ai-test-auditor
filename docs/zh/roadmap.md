@@ -396,7 +396,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - 类型 · Implementation
 - 风险 · High · 错误归属会影响决策与门禁。
 - 估算 · 1–2 人日
-- 依赖 · [TASK-001](#task-001)、[TASK-002](#task-002)，以及用于 v1 反例分析的 [TASK-031](#task-031)。v1.2.2 例外仍是发布阻塞项。
+- 依赖 · [TASK-001](#task-001)、[TASK-002](#task-002)，以及用于 v1 反例分析的 [TASK-031](#task-031)（按 2026-12-31 修订发布计划，不单独发布 v1.2.2，相关修复合并进 v1.3）。
 
 **实施内容**
 
@@ -407,7 +407,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 - [x] TASK-001 的归属场景贯穿 Review、Decision 和 Gate 后通过。共享 Helper 的证据归属正确，不串到其他测试。
 - [x] 拒绝测试记录中缺失或重复的 ID、未知 Finding 所属测试及非法 Parser 关联。多条 Finding 可引用同一测试。验证已批准的 v1 兼容或拒绝策略。
-      身份实施使用 TASK-031 的反例分析。发布例外仍由 TASK-031 单独跟踪。
+      身份实施使用 TASK-031 的反例分析；v1.2.2 已按 2026-12-31 修订计划合并进 v1.3。
 
 <a name="task-010"></a>
 
@@ -825,7 +825,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **设计门槛：** 实现前必须独立设计并获得批准。
 
-设计草案：[证据契约提案](./evidence-contract.md)（2026-12-31 已记录评审决定；schema 校验器与 fixtures 已本地实施，报告投影后置）。
+契约与实现：[证据契约](./evidence-contract.md)（已在本地完整实施：schema 校验器、fixtures、可重复 `--evidence` CLI 参数、输入/输出冲突保护、fail-closed `testId` 校验、双语文本与 HTML 投影及端到端不变性回归）。
 
 定义版本化、可溯源的外部证据 envelope，用于 semantic、mutation、runtime、coverage、requirement、change 等输入。它必须保留来源、置信度与 schema 校验。外部证据可以展示或排序，但绝不能改写确定性 finding、classification、FTR、Trust Score、退出语义或 gate 输入。
 

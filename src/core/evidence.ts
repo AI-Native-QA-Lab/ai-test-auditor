@@ -1,4 +1,6 @@
-import { readFile, stat } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
+import { open } from 'node:fs/promises';
+import type { AuditTestCase } from './types.js';
 
 export class EvidenceError extends Error {
   constructor(message: string) {
@@ -61,7 +63,7 @@ const confidenceLevels: ReadonlySet<string> = new Set([
 ]);
 
 const rfc3339Pattern =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/;
 
 export function parseEvidenceEnvelope(value: unknown): EvidenceEnvelope {
   const envelope = requireObject(value, 'Evidence envelope');
@@ -76,6 +78,7 @@ export function parseEvidenceEnvelope(value: unknown): EvidenceEnvelope {
   }
   const producer = parseProducer(envelope.producer);
   const generatedAt =
+    !Object.hasOwn(envelope, 'generatedAt') ||
     envelope.generatedAt === undefined
       ? undefined
       : requireGeneratedAt(envelope.generatedAt);
@@ -91,22 +94,53 @@ export function parseEvidenceEnvelope(value: unknown): EvidenceEnvelope {
 export async function loadEvidenceEnvelope(
   path: string,
 ): Promise<EvidenceEnvelope> {
-  let size: number;
-  try {
-    size = (await stat(path)).size;
-  } catch {
-    throw new EvidenceError(`Evidence file cannot be read: ${path}`);
-  }
-  if (size > EVIDENCE_LIMITS.maxFileBytes) {
-    throw new EvidenceError(
-      `Evidence file exceeds the ${EVIDENCE_LIMITS.maxFileBytes} byte limit: ${path}`,
-    );
-  }
   let text: string;
+  let handle;
   try {
-    text = await readFile(path, 'utf8');
+    handle = await open(path, 'r');
   } catch {
     throw new EvidenceError(`Evidence file cannot be read: ${path}`);
+  }
+  try {
+    let stats;
+    try {
+      stats = await handle.stat();
+    } catch {
+      throw new EvidenceError(`Evidence file cannot be read: ${path}`);
+    }
+    if (!stats.isFile()) {
+      throw new EvidenceError(`Evidence path is not a regular file: ${path}`);
+    }
+    if (stats.size > EVIDENCE_LIMITS.maxFileBytes) {
+      throw new EvidenceError(
+        `Evidence file exceeds the ${EVIDENCE_LIMITS.maxFileBytes} byte limit: ${path}`,
+      );
+    }
+    const maxBytes = EVIDENCE_LIMITS.maxFileBytes;
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    const chunkSize = 64 * 1024;
+    while (true) {
+      const remaining = maxBytes + 1 - totalBytes;
+      const buf = Buffer.allocUnsafe(Math.min(chunkSize, remaining));
+      let bytesRead: number;
+      try {
+        ({ bytesRead } = await handle.read(buf, 0, buf.length, null));
+      } catch {
+        throw new EvidenceError(`Evidence file cannot be read: ${path}`);
+      }
+      if (bytesRead === 0) break;
+      totalBytes += bytesRead;
+      if (totalBytes > maxBytes) {
+        throw new EvidenceError(
+          `Evidence file exceeds the ${EVIDENCE_LIMITS.maxFileBytes} byte limit: ${path}`,
+        );
+      }
+      chunks.push(buf.subarray(0, bytesRead));
+    }
+    text = Buffer.concat(chunks, totalBytes).toString('utf8');
+  } finally {
+    await handle.close().catch(() => undefined);
   }
   let parsed: unknown;
   try {
@@ -115,6 +149,28 @@ export async function loadEvidenceEnvelope(
     throw new EvidenceError(`Evidence file is not valid JSON: ${path}`);
   }
   return parseEvidenceEnvelope(parsed);
+}
+
+export function validateEvidenceSubjects(
+  envelopes: readonly EvidenceEnvelope[],
+  tests: readonly (AuditTestCase | { readonly testId?: string })[],
+): void {
+  const knownTestIds = new Set<string>();
+  for (const test of tests) {
+    const testId = (test as { readonly testId?: unknown }).testId;
+    if (typeof testId === 'string' && testId.length > 0) {
+      knownTestIds.add(testId);
+    }
+  }
+  for (const envelope of envelopes) {
+    for (const record of envelope.records) {
+      if (!knownTestIds.has(record.subject.testId)) {
+        throw new EvidenceError(
+          `Evidence record "${record.id}" references unknown testId: ${record.subject.testId}`,
+        );
+      }
+    }
+  }
 }
 
 function parseProducer(value: unknown): EvidenceProducer {
@@ -254,7 +310,10 @@ function parseProvenance(
     provenance.sourcePath,
     `${label} provenance sourcePath`,
   );
-  if (provenance.sourceLines === undefined) {
+  if (
+    !Object.hasOwn(provenance, 'sourceLines') ||
+    provenance.sourceLines === undefined
+  ) {
     return { sourcePath };
   }
   const lines = requireObject(
@@ -281,6 +340,10 @@ function requireObject(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new EvidenceError(`${label} must be an object.`);
   }
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    throw new EvidenceError(`${label} must be a plain object.`);
+  }
   return value as Record<string, unknown>;
 }
 
@@ -296,7 +359,7 @@ function requireExactKeys(
     }
   }
   for (const key of required) {
-    if (value[key] === undefined) {
+    if (!Object.hasOwn(value, key) || value[key] === undefined) {
       throw new EvidenceError(`${label} is missing required field: ${key}`);
     }
   }
@@ -323,11 +386,54 @@ function requireBoundedString(
   return text;
 }
 
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function daysInMonth(year: number, month: number): number {
+  switch (month) {
+    case 2:
+      return isLeapYear(year) ? 29 : 28;
+    case 4:
+    case 6:
+    case 9:
+    case 11:
+      return 30;
+    default:
+      return 31;
+  }
+}
+
 function requireGeneratedAt(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new EvidenceError(
+      'Evidence generatedAt must be an RFC 3339 timestamp.',
+    );
+  }
+  const match = rfc3339Pattern.exec(value);
+  if (!match) {
+    throw new EvidenceError(
+      'Evidence generatedAt must be an RFC 3339 timestamp.',
+    );
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const offsetHour = match[8] !== undefined ? Number(match[8]) : 0;
+  const offsetMinute = match[9] !== undefined ? Number(match[9]) : 0;
   if (
-    typeof value !== 'string' ||
-    !rfc3339Pattern.test(value) ||
-    Number.isNaN(Date.parse(value))
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > daysInMonth(year, month) ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59 ||
+    offsetHour > 23 ||
+    offsetMinute > 59
   ) {
     throw new EvidenceError(
       'Evidence generatedAt must be an RFC 3339 timestamp.',

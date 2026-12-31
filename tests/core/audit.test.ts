@@ -407,4 +407,82 @@ describe('auditTestCases', () => {
       },
     });
   });
+
+  it('recognizes node:assert strict namespace forms and CJS require(node:assert).strict', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'ata-audit-'));
+    temporaryRoots.push(root);
+    const esmFile = join(root, 'strict-esm.test.ts');
+    await writeFile(
+      esmFile,
+      [
+        "import test from 'node:test';",
+        "import assert from 'node:assert';",
+        "test('real strict', () => { assert.strict.equal(add(1, 2), 3); });",
+        "test('fake strict', () => { assert.strict.equal(1, 1); });",
+      ].join('\n'),
+    );
+    const esmResult = await auditPath(esmFile);
+    expect(esmResult.findings.map((f) => [f.ruleId, f.classification])).toEqual(
+      [['UT002', 'FAKE']],
+    );
+
+    const cjsFile = join(root, 'strict-cjs.test.js');
+    await writeFile(
+      cjsFile,
+      [
+        "const { test } = require('node:test');",
+        "const assert = require('node:assert').strict;",
+        "test('real cjs strict', () => { assert.equal(add(1, 2), 3); });",
+      ].join('\n'),
+    );
+    const cjsResult = await auditPath(cjsFile);
+    expect(cjsResult.findings).toEqual([]);
+  });
+
+  it('resolves local callbacks inside switch CaseBlock and namespace ModuleBlock without piercing to outer helpers', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'ata-audit-'));
+    temporaryRoots.push(root);
+    const filePath = join(root, 'scoped-callbacks.test.ts');
+    await writeFile(
+      filePath,
+      [
+        "import { expect, test } from 'vitest';",
+        'function helper() { expect(1).toBe(1); }',
+        "test('switch local helper', () => {",
+        '  switch (mode) {',
+        "    case 'real':",
+        '      const helper = () => { expect(actual).toBe(expected); };',
+        '      helper();',
+        '      break;',
+        '  }',
+        '});',
+        'namespace Suite {',
+        '  const helper = () => { expect(actual).toBe(expected); };',
+        "  test('inside namespace', helper);",
+        '}',
+      ].join('\n'),
+    );
+    const result = await auditPath(filePath);
+    expect(result.findings).toEqual([]);
+  });
+
+  it('preserves top-level node:assert bindings for outer helpers when a test callback declares a local variable of the same name', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'ata-audit-'));
+    temporaryRoots.push(root);
+    const filePath = join(root, 'shadowed-local-helper.test.ts');
+    await writeFile(
+      filePath,
+      [
+        "import test from 'node:test';",
+        "import { ok } from 'node:assert/strict';",
+        'function assertSuccess(res: { ok: boolean }) { ok(res.ok); }',
+        "test('checks response', () => {",
+        '  const ok = response.status === 200;',
+        '  assertSuccess({ ok });',
+        '});',
+      ].join('\n'),
+    );
+    const result = await auditPath(filePath);
+    expect(result.findings).toEqual([]);
+  });
 });

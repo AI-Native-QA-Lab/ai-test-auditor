@@ -113,6 +113,26 @@ describe('evidence envelope validation', () => {
     ],
     ['invalid generatedAt', validEnvelope({ generatedAt: 'yesterday' })],
     [
+      'non-existent calendar date in generatedAt (Feb 30)',
+      validEnvelope({ generatedAt: '2026-02-30T00:00:00Z' }),
+    ],
+    [
+      'non-leap Feb 29 in generatedAt',
+      validEnvelope({ generatedAt: '2026-02-29T00:00:00Z' }),
+    ],
+    [
+      'hour 24 in generatedAt',
+      validEnvelope({ generatedAt: '2026-12-31T24:00:00Z' }),
+    ],
+    ['inherited prototype fields on envelope', Object.create(validEnvelope())],
+    [
+      'inherited prototype generatedAt',
+      Object.assign(
+        Object.create({ generatedAt: '2026-12-31T00:00:00Z' }),
+        validEnvelope(),
+      ),
+    ],
+    [
       'record-level generatedAt',
       validEnvelope({
         records: [validRecord({ generatedAt: '2026-12-31T00:00:00Z' })],
@@ -264,6 +284,14 @@ describe('evidence envelope loading', () => {
     const path = await tempFile('x'.repeat(16 * 1024 * 1024 + 1));
     await expect(loadEvidenceEnvelope(path)).rejects.toBeInstanceOf(
       EvidenceError,
+    );
+  });
+
+  it('rejects directories as non-regular files', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ata-evidence-dir-'));
+    tempDirs.push(dir);
+    await expect(loadEvidenceEnvelope(dir)).rejects.toThrow(
+      /not a regular file|cannot be read/i,
     );
   });
 });

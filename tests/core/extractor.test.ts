@@ -922,4 +922,28 @@ describe('extractTests', () => {
 
     expect(extractTestsWithDiagnostics(filePath).diagnostics).toHaveLength(1);
   });
+
+  it('extracts tests inside Playwright test.describe.serial, parallel, and fixme suites', async () => {
+    const filePath = await createFixture(
+      'playwright-suites.spec.ts',
+      [
+        "import { test } from '@playwright/test';",
+        "test.describe.serial('checkout', () => {",
+        "  test('step 1', async ({ page }) => { await page.goto('/cart'); });",
+        '});',
+        "test.describe.parallel('catalog', () => {",
+        "  test('browse', async ({ page }) => { await page.goto('/items'); });",
+        '});',
+        "test.describe.fixme('legacy', () => {",
+        "  test('old flow', async ({ page }) => { await page.goto('/old'); });",
+        '});',
+      ].join('\n'),
+    );
+
+    expect(extractTests(filePath)).toMatchObject([
+      { name: 'checkout > step 1', framework: 'playwright' },
+      { name: 'catalog > browse', framework: 'playwright' },
+      { name: 'legacy > old flow', framework: 'playwright' },
+    ]);
+  });
 });

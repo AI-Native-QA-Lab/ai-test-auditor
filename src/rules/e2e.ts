@@ -62,6 +62,7 @@ export function evaluateE2eRules(
   }
 
   if (
+    analysis.hasCompleteAssertions() &&
     testAssertions.length > 0 &&
     testAssertions.every((assertion) => assertion.matcherName === 'toHaveURL')
   ) {
@@ -118,31 +119,24 @@ export function evaluateE2eRules(
         const onlyLogs =
           statements.length === 0 ||
           statements.every(isConsoleLoggingStatement);
-        if (
-          !onlyLogs ||
-          !ts.isTryStatement(tryStatement) ||
-          !containsPlaywrightCall(
-            tryStatement.tryBlock,
-            expectBindings,
-            testCase.framework,
-            visit,
-          )
-        ) {
+        if (!onlyLogs || !ts.isTryStatement(tryStatement)) {
           return;
         }
 
-        const swallowsAssertion = testAssertions.some((assertion) =>
-          catchesAssertion(
-            assertion.matcher,
-            node,
-            assertion.hasPromiseModifier ||
-              assertion.isPolled ||
-              isPlaywrightMatcher(
-                assertion.matcher,
-                expectBindings,
-                testCase.framework,
-              ),
-          ),
+        const swallowsAssertion = testAssertions.some(
+          (assertion) =>
+            !assertion.isSoft &&
+            catchesAssertion(
+              assertion.matcher,
+              node,
+              assertion.hasPromiseModifier ||
+                assertion.isPolled ||
+                isPlaywrightMatcher(
+                  assertion.matcher,
+                  expectBindings,
+                  testCase.framework,
+                ),
+            ),
         );
         if (swallowsAssertion) {
           findings.push(
@@ -157,7 +151,14 @@ export function evaluateE2eRules(
               'Assert the expected failure in the catch block or rethrow the assertion error so an unexpected matcher failure can fail the test.',
             ),
           );
-        } else {
+        } else if (
+          containsPlaywrightCall(
+            tryStatement.tryBlock,
+            expectBindings,
+            testCase.framework,
+            visit,
+          )
+        ) {
           findings.push(
             finding(
               testCase,
@@ -173,38 +174,45 @@ export function evaluateE2eRules(
         }
       }
 
-      if (
-        ts.isCallExpression(node) &&
-        isPlaywrightMatcher(node, expectBindings)
-      ) {
-        if (hasConditionalAncestor(node, rootCallbackStart)) {
-          findings.push(
-            finding(
-              testCase,
-              node,
-              'E2E007',
-              'WEAK',
-              'WARNING',
-              'HIGH',
-              'E2E007 places a Playwright assertion inside a conditional path. Static analysis cannot determine whether every journey path is covered.',
-              'Make the expected assertion unconditional or explicitly test each branch. Static analysis cannot judge whether the condition is intentional.',
-            ),
-          );
-        }
+      if (ts.isCallExpression(node)) {
+        const assertion = expectAssertionForMatcher(
+          node,
+          expectBindings,
+          testCase.framework,
+        );
+        if (assertion) {
+          if (hasConditionalAncestor(node, rootCallbackStart)) {
+            findings.push(
+              finding(
+                testCase,
+                node,
+                'E2E007',
+                'WEAK',
+                'WARNING',
+                'HIGH',
+                'E2E007 places a Playwright assertion inside a conditional path. Static analysis cannot determine whether every journey path is covered.',
+                'Make the expected assertion unconditional or explicitly test each branch. Static analysis cannot judge whether the condition is intentional.',
+              ),
+            );
+          }
 
-        if (isDirectUnawaitedExpression(node)) {
-          findings.push(
-            finding(
-              testCase,
-              node,
-              'E2E008',
-              'FAKE',
-              'CRITICAL',
-              'HIGH',
-              'E2E008 calls a Playwright matcher as a direct expression without awaiting it. Static analysis cannot determine whether the promise is awaited elsewhere.',
-              'Await the matcher directly so a failed Playwright assertion rejects the test. Static analysis does not inspect runtime promise handling.',
-            ),
-          );
+          const isAsyncMatcher =
+            isPlaywrightMatcher(node, expectBindings, testCase.framework) ||
+            assertion.hasPromiseModifier;
+          if (isAsyncMatcher && isDirectUnawaitedExpression(node)) {
+            findings.push(
+              finding(
+                testCase,
+                node,
+                'E2E008',
+                'FAKE',
+                'CRITICAL',
+                'HIGH',
+                'E2E008 calls a Playwright matcher as a direct expression without awaiting it. Static analysis cannot determine whether the promise is awaited elsewhere.',
+                'Await the matcher directly so a failed Playwright assertion rejects the test. Static analysis does not inspect runtime promise handling.',
+              ),
+            );
+          }
         }
       }
 
@@ -230,7 +238,11 @@ export function evaluateE2eRules(
     },
   );
 
-  if (testAssertions.length > 0 && testAssertions.every(isEmptyUiAssertion)) {
+  if (
+    analysis.hasCompleteAssertions() &&
+    testAssertions.length > 0 &&
+    testAssertions.every(isEmptyUiAssertion)
+  ) {
     findings.push(
       finding(
         testCase,
@@ -468,6 +480,11 @@ function bindingNameContains(binding: ts.BindingName, name: string): boolean {
 
 function isUnstableSelector(selector: string): boolean {
   const value = selector.trim();
+  if (/^(?:text|role|data-testid|data-test-id|data-test)=/i.test(value)) {
+    return false;
+  }
+  if (/^internal:/i.test(value)) return false;
+
   const engine = /^(css|xpath)=/i.exec(value)?.[1]?.toLowerCase();
   const selectorBody = engine ? value.slice(engine.length + 1).trim() : value;
   if (engine === 'xpath') return true;
@@ -564,7 +581,8 @@ function isUnawaitedPageAction(
     !PAGE_ACTION_METHODS.includes(
       node.expression.name.text as (typeof PAGE_ACTION_METHODS)[number],
     ) ||
-    !isPageRooted(node.expression.expression)
+    (!isPageRooted(node.expression.expression) &&
+      !isPageOrLocatorExpression(node.expression.expression))
   ) {
     return false;
   }

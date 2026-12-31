@@ -239,7 +239,7 @@ export function extractTestsWithDiagnostics(
               !hasTopLevelBinding(sourceFile, registration.text))),
         );
         const scopedNativeAssertionBindings = visibleNativeAssertionBindingsAt(
-          callback.body,
+          callback.parent ?? callback,
           nativeAssertionBindings,
         );
         const scopedExpectBindings = expectBindings.filter(
@@ -586,8 +586,11 @@ function suiteRegistrationReference(
 
 const suiteRegistrationModifiers = new Set([
   'concurrent',
+  'fixme',
   'only',
+  'parallel',
   'sequential',
+  'serial',
   'skip',
 ]);
 const curriedSuiteRegistrationModifiers = new Set(['each', 'runIf', 'skipIf']);

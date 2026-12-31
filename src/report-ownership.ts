@@ -119,6 +119,7 @@ export function renderOwnedHtml(
   locale: ReportLocale,
   sources: ReportSources,
   localize: FindingCopy,
+  evidenceHtml?: string,
 ): string {
   const t = copy[locale];
   const tests = new Map<string, IdentifiedTestCase>();
@@ -276,7 +277,7 @@ export function renderOwnedHtml(
 <section class="panel"><h2>${escape(t.scope)}</h2>${scope}</section><h2>${escape(t.scores)}</h2><div class="scores">${scoreCards}</div>
 <fieldset><legend>${escape(t.filter)}</legend><div class="filters"><label>${escape(t.classification)} <select id="classification">${options}</select></label><button id="reset" type="button">${escape(t.reset)}</button><span id="active-rule" class="muted"></span></div></fieldset>
 <section id="findings" aria-live="polite">${cards}<p id="empty" role="status" class="${result.findings.length ? 'hidden' : ''}">${escape(result.findings.length ? t.noResults : t.noFindings)}</p></section>
-${[...panels.values()].map((p) => p.html).join('')}</section></div></main>
+${[...panels.values()].map((p) => p.html).join('')}${evidenceHtml ?? ''}</section></div></main>
 <script>
 const q=s=>document.querySelector(s), findings=[...document.querySelectorAll('.finding')], rules=[...document.querySelectorAll('.nav-rule')];let selectedRule='';
 function filter(){let count=0;for(const item of findings){const visible=(!q('#classification').value||item.dataset.kind===q('#classification').value)&&(!selectedRule||item.dataset.rule===selectedRule);item.classList.toggle('hidden',!visible);if(visible)count++}q('#empty').classList.toggle('hidden',count>0);q('#active-rule').textContent=selectedRule;for(const rule of rules)rule.setAttribute('aria-pressed',String(rule.dataset.rule===selectedRule))}

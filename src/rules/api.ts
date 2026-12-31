@@ -289,6 +289,7 @@ export function evaluateApiRules(
     },
   );
   if (
+    !analysis.hasCompleteAssertions() ||
     testAssertions.length === 0 ||
     !testAssertions.every((assertion) => isResponseStatus(assertion.actual))
   ) {

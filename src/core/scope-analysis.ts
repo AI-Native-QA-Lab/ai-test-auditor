@@ -219,7 +219,13 @@ export function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
 }
 
 export function hasPotentialWriteInScope(
-  scope: ts.Block | ts.SourceFile | ts.Expression | ts.ParameterDeclaration,
+  scope:
+    | ts.Block
+    | ts.SourceFile
+    | ts.Expression
+    | ts.ParameterDeclaration
+    | ts.CaseBlock
+    | ts.ModuleBlock,
   localName: string,
   resolvedCallback: ts.Node,
   beforeNode?: ts.Node,

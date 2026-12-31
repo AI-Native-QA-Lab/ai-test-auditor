@@ -1,4 +1,9 @@
 import type { AuditResult, Finding } from './core/types.js';
+import type {
+  EvidenceEnvelope,
+  EvidenceProducer,
+  EvidenceRecord,
+} from './core/evidence.js';
 import { getRuleDefinition } from './rules/catalog.js';
 import { renderOwnedHtml, type ReportSources } from './report-ownership.js';
 
@@ -189,6 +194,7 @@ function localizedFindingCopy(
 export function renderText(
   result: AuditResult,
   locale: ReportLocale = 'en',
+  evidence?: readonly EvidenceEnvelope[],
 ): string {
   const t = labels[locale];
   const isChinese = locale === 'zh-CN';
@@ -472,6 +478,10 @@ export function renderText(
     );
   }
 
+  if (evidence && evidence.length > 0) {
+    lines.push(...renderEvidenceTextLines(evidence, isChinese));
+  }
+
   lines.push(
     '',
     isChinese
@@ -480,6 +490,133 @@ export function renderText(
   );
 
   return `${lines.join('\n')}\n`;
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function groupEvidenceRecords(envelopes: readonly EvidenceEnvelope[]): Array<{
+  readonly kind: string;
+  readonly entries: ReadonlyArray<{
+    readonly producer: EvidenceProducer;
+    readonly record: EvidenceRecord;
+  }>;
+}> {
+  const groups = new Map<
+    string,
+    Array<{
+      readonly producer: EvidenceProducer;
+      readonly record: EvidenceRecord;
+    }>
+  >();
+  for (const envelope of envelopes) {
+    for (const record of envelope.records) {
+      const existing = groups.get(record.kind);
+      const entry = { producer: envelope.producer, record };
+      if (existing) existing.push(entry);
+      else groups.set(record.kind, [entry]);
+    }
+  }
+  return [...groups.keys()].sort(compareStrings).map((kind) => ({
+    kind,
+    entries: [...(groups.get(kind) ?? [])].sort(
+      (left, right) =>
+        compareStrings(
+          left.record.subject.testId,
+          right.record.subject.testId,
+        ) ||
+        compareStrings(left.producer.kind, right.producer.kind) ||
+        compareStrings(left.producer.name, right.producer.name) ||
+        compareStrings(left.producer.version, right.producer.version) ||
+        compareStrings(left.record.id, right.record.id) ||
+        compareStrings(
+          left.record.provenance.sourcePath,
+          right.record.provenance.sourcePath,
+        ) ||
+        (left.record.provenance.sourceLines?.start ?? 0) -
+          (right.record.provenance.sourceLines?.start ?? 0) ||
+        (left.record.provenance.sourceLines?.end ?? 0) -
+          (right.record.provenance.sourceLines?.end ?? 0) ||
+        compareStrings(
+          left.record.confidence.level,
+          right.record.confidence.level,
+        ) ||
+        compareStrings(left.record.summary, right.record.summary),
+    ),
+  }));
+}
+
+function renderEvidenceTextLines(
+  envelopes: readonly EvidenceEnvelope[],
+  isChinese: boolean,
+): string[] {
+  const lines: string[] = [
+    '',
+    isChinese ? '外部证据（仅供参考）' : 'External evidence (advisory only)',
+  ];
+  const grouped = groupEvidenceRecords(envelopes);
+  if (grouped.length === 0) {
+    lines.push(
+      isChinese
+        ? '未提供外部证据记录。'
+        : 'No external evidence records were supplied.',
+    );
+    return lines;
+  }
+  const singleLine = (value: string): string =>
+    value.replace(/[\r\n]+/g, ' ').trim();
+  for (const { kind, entries } of grouped) {
+    lines.push('', `[${singleLine(kind)}]`);
+    for (const { producer, record } of entries) {
+      const producerLabel = `${singleLine(producer.name)}@${singleLine(producer.version)} (${producer.kind})`;
+      const provenanceLabel = record.provenance.sourceLines
+        ? `${singleLine(record.provenance.sourcePath)}:${record.provenance.sourceLines.start}-${record.provenance.sourceLines.end}`
+        : singleLine(record.provenance.sourcePath);
+      lines.push(
+        `  - ${singleLine(record.id)} | testId: ${singleLine(record.subject.testId)} | ${isChinese ? '置信度' : 'confidence'}: ${record.confidence.level}`,
+        `    ${isChinese ? '生产方' : 'Producer'}: ${producerLabel}`,
+        `    ${isChinese ? '来源' : 'Provenance'}: ${provenanceLabel}`,
+        `    ${isChinese ? '摘要' : 'Summary'}: ${singleLine(record.summary)}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function renderEvidenceHtmlSection(
+  envelopes: readonly EvidenceEnvelope[],
+  locale: ReportLocale,
+): string {
+  const isChinese = locale === 'zh-CN';
+  const heading = isChinese
+    ? '外部证据（仅供参考）'
+    : 'External evidence (advisory only)';
+  const notice = isChinese
+    ? '外部证据独立展示，绝不改写静态发现项、分类、FTR、信任分数或门禁结论。未命中的测试仍保持 UNASSESSED。'
+    : 'External evidence is displayed separately and never changes static findings, classifications, FTR, Trust Score, or gate outcomes. Unflagged tests remain UNASSESSED.';
+  const grouped = groupEvidenceRecords(envelopes);
+  if (grouped.length === 0) {
+    const emptyText = isChinese
+      ? '未提供外部证据记录。'
+      : 'No external evidence records were supplied.';
+    return `<section id="external-evidence" class="panel" aria-label="${escapeHtml(heading)}"><h2>${escapeHtml(heading)}</h2><p class="muted">${escapeHtml(notice)}</p><p class="muted">${escapeHtml(emptyText)}</p></section>`;
+  }
+  const groupsHtml = grouped
+    .map(({ kind, entries }) => {
+      const itemsHtml = entries
+        .map(({ producer, record }) => {
+          const producerLabel = `${producer.name}@${producer.version} (${producer.kind})`;
+          const provenanceLabel = record.provenance.sourceLines
+            ? `${record.provenance.sourcePath}:${record.provenance.sourceLines.start}-${record.provenance.sourceLines.end}`
+            : record.provenance.sourcePath;
+          return `<li><p><b>${escapeHtml(record.id)}</b> · <code>${escapeHtml(record.subject.testId)}</code> · ${escapeHtml(isChinese ? '置信度' : 'confidence')}: ${escapeHtml(record.confidence.level)}</p><p class="muted">${escapeHtml(isChinese ? '生产方' : 'Producer')}: ${escapeHtml(producerLabel)} · ${escapeHtml(isChinese ? '来源' : 'Provenance')}: ${escapeHtml(provenanceLabel)}</p><p>${escapeHtml(record.summary)}</p></li>`;
+        })
+        .join('');
+      return `<div class="evidence-group" data-evidence-kind="${escapeHtml(kind)}"><h3>${escapeHtml(kind)}</h3><ul>${itemsHtml}</ul></div>`;
+    })
+    .join('');
+  return `<section id="external-evidence" class="panel" aria-label="${escapeHtml(heading)}"><h2>${escapeHtml(heading)}</h2><p class="muted">${escapeHtml(notice)}</p>${groupsHtml}</section>`;
 }
 
 function renderHtmlOverview(result: AuditResult, locale: ReportLocale): string {
@@ -600,9 +737,20 @@ export function renderHtml(
   result: AuditResult,
   locale: ReportLocale = 'en',
   sources: ReportSources = new Map(),
+  evidence?: readonly EvidenceEnvelope[],
 ): string {
   if (result.schemaVersion === '2') {
-    return renderOwnedHtml(result, locale, sources, localizedFindingCopy);
+    const evidenceHtml =
+      evidence && evidence.length > 0
+        ? renderEvidenceHtmlSection(evidence, locale)
+        : undefined;
+    return renderOwnedHtml(
+      result,
+      locale,
+      sources,
+      localizedFindingCopy,
+      evidenceHtml,
+    );
   }
   return renderHtmlBase(result, locale).replace(
     '<p id="empty" class="',

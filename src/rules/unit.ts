@@ -294,6 +294,7 @@ export function evaluateUnitRules(
 
     if (
       structuralComparisonIsStatic &&
+      isEquality &&
       expected &&
       ts.isCallExpression(assertion.actual) &&
       ts.isCallExpression(expected) &&
@@ -331,12 +332,14 @@ export function evaluateUnitRules(
         statements.length === 0 || statements.every(isConsoleLoggingStatement);
       if (!onlyLogs) return;
 
-      const swallowsRecognizedAssertion = testAssertions.some((assertion) =>
-        catchesAssertion(
-          assertion.matcher,
-          node,
-          assertion.hasPromiseModifier || assertion.isPolled,
-        ),
+      const swallowsRecognizedAssertion = testAssertions.some(
+        (assertion) =>
+          !assertion.isSoft &&
+          catchesAssertion(
+            assertion.matcher,
+            node,
+            assertion.hasPromiseModifier || assertion.isPolled,
+          ),
       );
 
       findings.push(

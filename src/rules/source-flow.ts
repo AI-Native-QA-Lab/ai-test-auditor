@@ -14,7 +14,8 @@ export function isLocallyReachable(node: ts.Node, boundary?: ts.Node): boolean {
     if (
       ts.isBlock(parent) ||
       ts.isSourceFile(parent) ||
-      ts.isCaseOrDefaultClause(parent)
+      (ts.isCaseOrDefaultClause(parent) &&
+        (!ts.isCaseClause(parent) || current !== parent.expression))
     ) {
       for (const statement of parent.statements) {
         if (statement === current) break;
