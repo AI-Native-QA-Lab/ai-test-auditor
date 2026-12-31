@@ -51,4 +51,9 @@ Future runtime, mutation, or model adapters must be explicit and verifiable. The
 
 ## Delivery
 
-Do not commit, push, tag, or create a pull request unless the user explicitly asks. Keep CI limited to the documented local validation commands.
+- `develop` is the sole continuous development branch; complete and push all implementation commits directly on `develop`.
+- Do not create temporary `codex/*` feature branches or feature worktrees.
+- Before cleaning up existing `codex/*` branches, review and preserve any useful commits or uncommitted changes by integrating and validating them on `develop` first.
+- Preserve unrelated uncommitted user changes; stage only files belonging to the current implementation or governance task.
+- Releases, tags, and npm publishes require explicit separate authorization and must never be inferred from routine development commits.
+- Keep CI limited to the documented local validation commands.
