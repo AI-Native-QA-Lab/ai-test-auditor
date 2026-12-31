@@ -1,5 +1,9 @@
 # 实施经验
 
+## 2026-12-31 v1.5 Evidence Contract 设计草案
+
+按路线图 v1.5 设计门槛，起草双语[证据契约提案](../evidence-contract.md)：定义版本化旁路 JSON envelope（producer/kind 命名空间、testId 关联、confidence、强制 provenance）、严格有界校验、fail-closed 投影以及 findings/分类/汇总/FTR/Trust Score/退出码/仅 FAKE 门禁的逐字节不变性保证，并列出实施完成所需的 fixture/invariance 证据。2026-12-31 维护者记录 6 项评审决定（上限定版：记录 ≤10,000、`id` ≤128、`summary` ≤500、producer 字段 ≤128、文件 ≤16 MiB；只支持 v2 `testId`；旁路 `--evidence` 可重复；置信度只留裸级别；首切片只做校验器与 fixtures、投影后置；允许可选 envelope 级信息性 `generatedAt`），双语草案已据此修订，状态为已记录决定、尚未批准实施。双语 Roadmap 的 v1.5 章节增加草案链接；同步修正双语测试身份契约中已过期的 v1.2.2 例外表述（与 2026-12-31 修订发布计划一致）。本次仅文档，无行为变更。
+
 ## 2026-12-31 switch 子句内不可达回调调用的 P1 修复
 
 复核 `src/rules/source-flow.ts` 的 `isLocallyReachable` 时发现，语句前置中断检查仅覆盖 `ts.Block` 和 `ts.SourceFile`，未覆盖 `ts.CaseClause` / `ts.DefaultClause`，导致本地 Helper 在 `switch` 的 `case`/`default` 子句中 `break`/`return` 之后调用回调参数时仍被误计为不确定执行证据（将 `UT001` 降为 `WEAK`）。先在 `tests/core/fake-boundaries.test.ts` 新增 `switch` 子句正反回归，观察到 2 项预期 RED；随后将 `ts.isCaseOrDefaultClause(parent)` 纳入 `isLocallyReachable`，70 项 `fake-boundaries` 测试全部转绿，并同步双语规则文档。

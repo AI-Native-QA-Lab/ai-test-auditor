@@ -825,6 +825,8 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **设计门槛：** 实现前必须独立设计并获得批准。
 
+设计草案：[证据契约提案](./evidence-contract.md)（待审，未批准）。
+
 定义版本化、可溯源的外部证据 envelope，用于 semantic、mutation、runtime、coverage、requirement、change 等输入。它必须保留来源、置信度与 schema 校验。外部证据可以展示或排序，但绝不能改写确定性 finding、classification、FTR、Trust Score、退出语义或 gate 输入。
 
 初始卡片：`Evidence envelope design`、`Schema validator and fixtures`、`Reporter projection`、`Bilingual contract documentation`、`Compatibility validation`。

@@ -2,7 +2,7 @@
 
 # Test identity contract proposal
 
-**Status: approved and implemented locally as opt-in v2.** The TASK-002 identity contract received independent approval and TASK-003 implements it locally. The v1.2.2 release exception remains unapproved. See the [roadmap](./roadmap.md#task-031).
+**Status: approved and implemented locally as opt-in v2.** The TASK-002 identity contract received independent approval and TASK-003 implements it locally. Per the 2026-12-31 revised release plan, standalone v1.2.2 is folded into v1.3. See the [roadmap](./roadmap.md#task-031).
 
 ## Evidence and limits
 
@@ -40,6 +40,6 @@ Adding fields to v1 envelopes would fail their strict readers. Inferring ownersh
 | Opt-in v2 review and envelope         | Add an explicit version selection and identity root. Include IDs and associations. Reject missing or duplicate IDs and invalid owner references.                                                                                           |
 | Decision and gate                     | Read the declared envelope version. Validate v2 associations directly. For v1, require exactly one test line-range match per non-parser finding and reject zero or multiple matches. Keep FAKE-only gate semantics. Invalid input exits 2. |
 | Reference workflows                   | The local reference workflows use v2 with projection and reader regression tests. Existing consumers may continue using v1.                                                                                                                |
-| v1.2.2 release                        | Record the unresolved cases. Require an explicit exception with owner, mitigation and expiry, or revise the release plan.                                                                                                                  |
+| v1.2.2 release                        | Record the unresolved cases. On 2026-12-31 the release plan was revised: no standalone v1.2.2 release; all fixes fold into v1.3, where opt-in v2 passes the full contract.                                                                 |
 
-Approval covered field names, root and path rules, version selection and scoring examples. TASK-031 records the v1 same-line and out-of-range cases that now fail closed, and tracks the release decision for their compatibility impact.
+Approval covered field names, root and path rules, version selection and scoring examples. TASK-031 records the v1 same-line and out-of-range cases that now fail closed; per the 2026-12-31 revised release plan they no longer block a standalone v1.2.2 release because v1.2.2 is folded into v1.3.
