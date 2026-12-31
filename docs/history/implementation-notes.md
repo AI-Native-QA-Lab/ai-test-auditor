@@ -1,5 +1,13 @@
 # 实施经验
 
+## 2026-12-31 首个离线证据适配器：Stryker Mutation JSON -> v1.5 Evidence Envelope
+
+按用户选择完成第一个真实 `--evidence` Producer（纯离线转换，不执行 Stryker 或测试、不访问网络）：
+
+1. 新增 `src/core/stryker-evidence.ts`：实现 `convertStrykerReportToEvidence` 与受限读取 `loadStrykerEvidence`（16 MiB 普通文件分块读取 + plain object 校验）。按相对 POSIX 路径 + 注册行号（或唯一精确测试名）将 Stryker `testFiles` 映射到 v2 `testId`，未匹配或歧义条目保守跳过；将 `Killed`、`Survived`/`NoCoverage`、`Timeout` 分别映射为 `mutation.mutant_killed`、`mutation.mutant_survived`、`mutation.mutant_timeout`，并通过 `parseEvidenceEnvelope` 自检。
+2. 在 `src/cli.ts` 新增 `ata evidence-from-stryker <strykerReport> --review <v2ReviewJson> [--output <path>]`，复用 `protectReportInputs` 与 `writeReport` 原子写入，输入错误统一返回退出码 `2`。
+3. TDD：先写 `tests/core/stryker-evidence.test.ts` 观察模块缺失 RED，实现后 4/4 GREEN（含 CLI 端到端喂给 `review --schema-version 2 --evidence` 验证）。同步更新双语 `evidence-contract.md`。
+
 ## 2026-12-31 PR #19 全量复核后 P2 收口（括号形式 strict 覆写与中文锚点）
 
 对 PR #19 全部 14 个提交（`493cbfe..89dc800`）与远端 CI（`quality`、`audit`、`audit-gate` 全部通过）完成双视角复核，确认无 P0/P1；仅剩 3 处可选 P2 本次一并修复：

@@ -89,3 +89,7 @@ With identical source, adding or removing an evidence file must leave all of the
 6. **Timestamps:** optional envelope-level `generatedAt` is allowed as informational metadata and must never affect ordering, validation, or gating.
 
 Recording these decisions does not by itself approve implementation or add a release commitment, adapter, or scheduled task. The [v2.1 API scenario traceability proposal](./roadmap.md#v21-proposal-api-scenario-traceability-under-review) depends on this contract but stays under review independently.
+
+## Offline adapters
+
+- **Stryker Mutation JSON (`ata evidence-from-stryker <strykerReport> --review <v2ReviewJson> [--output <path>]`):** converts an existing Stryker mutation-testing JSON report into a `mutation` evidence envelope without running Stryker or reviewed tests. Stryker test entries are mapped to schema v2 `testId` by exact relative POSIX path + registration line (falling back to unique exact name); unmatched or ambiguous entries are skipped conservatively.

@@ -28,6 +28,7 @@ import {
   validateEvidenceSubjects,
   type EvidenceEnvelope,
 } from './core/evidence.js';
+import { loadStrykerEvidence } from './core/stryker-evidence.js';
 import { PolicyError } from './core/policy.js';
 import { BaselineError } from './core/baseline.js';
 import {
@@ -271,6 +272,39 @@ export async function runCli(
       io.stdout(`${JSON.stringify(decision, null, 2)}\n`);
       resultCode = 0;
     });
+
+  program
+    .command('evidence-from-stryker')
+    .description(
+      'Convert a Stryker mutation JSON report into a v1.5 mutation evidence envelope',
+    )
+    .argument('<strykerReport>', 'Stryker mutation-testing JSON report path')
+    .requiredOption(
+      '--review <path>',
+      'v2 static review JSON path used to map tests to testId',
+    )
+    .option('-o, --output <path>', 'write evidence JSON to file')
+    .action(
+      async (
+        strykerReport: string,
+        options: { readonly review: string; readonly output?: string },
+      ) => {
+        const envelope = await loadStrykerEvidence(
+          strykerReport,
+          options.review,
+        );
+        const serialized = `${JSON.stringify(envelope, null, 2)}\n`;
+        if (options.output) {
+          await protectReportInputs(strykerReport, options.output, [
+            options.review,
+          ]);
+          await writeReport(options.output, serialized);
+        } else {
+          io.stdout(serialized);
+        }
+        resultCode = 0;
+      },
+    );
 
   program
     .command('gate')

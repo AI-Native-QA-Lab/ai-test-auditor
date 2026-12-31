@@ -89,3 +89,7 @@
 6. **时间戳：** 允许可选的 envelope 级信息性 `generatedAt`，绝不影响排序、校验或门禁。
 
 记录以上决定本身不构成实施批准，也不增加发布承诺、适配器或排期任务。[v2.1 API 场景可追溯性提案](./roadmap.md#v21-提案api-场景追溯待审)依赖本契约，但仍独立保持待审状态。
+
+## 离线适配器
+
+- **Stryker Mutation JSON（`ata evidence-from-stryker <strykerReport> --review <v2ReviewJson> [--output <path>]`）：** 将已生成的 Stryker 变异测试 JSON 报告离线转换为 `mutation` 证据 envelope，不运行 Stryker 或被审计测试。Stryker 测试条目按相对 POSIX 路径 + 注册行号唯一映射到 schema v2 `testId`（无行号时回退到唯一精确测试名）；未匹配或存在歧义的条目保守跳过。
