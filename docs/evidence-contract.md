@@ -2,7 +2,7 @@
 
 # Evidence contract proposal (v1.5)
 
-**Status: draft for independent review; review decisions recorded on 2026-12-31, implementation not yet approved.** This proposal defines how future semantic, mutation, runtime, coverage, requirement, and change inputs could be attached to a static audit without changing any static conclusion. Implementation still requires separate approval of this contract. See the [roadmap](./roadmap.md#v15--evidence-contract).
+**Status: draft for independent review; review decisions recorded on 2026-12-31. The schema validator and fixtures are implemented locally (`src/core/evidence.ts`); reporter projection and the `--evidence` CLI flag are deferred to a later approved slice.** This proposal defines how future semantic, mutation, runtime, coverage, requirement, and change inputs could be attached to a static audit without changing any static conclusion. Projection implementation still requires separate approval of this contract. See the [roadmap](./roadmap.md#v15--evidence-contract).
 
 ## Current boundary and evidence
 

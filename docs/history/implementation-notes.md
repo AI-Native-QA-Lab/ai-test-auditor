@@ -1,5 +1,9 @@
 # 实施经验
 
+## 2026-12-31 v1.5 首个切片：Evidence schema 校验器与 fixtures
+
+按已记录的评审决定实施首个切片（报告投影与 `--evidence` CLI 参数后置）：新增 `src/core/evidence.ts`，提供严格结构校验（任意层级未知字段、必填字段、类型与版本）、定版边界（记录 ≤10,000、`id` ≤128、`summary` ≤500、producer 字段 ≤128、文件 ≤16 MiB 且先行限长）、记录 `kind` 的 producer 命名空间校验、重复 `id` 拒绝、只支持 v2 `testId` 的 `subject`、只含裸级别的 `confidence`、强制 `provenance`（含可选有序行范围）与可选 envelope 级 RFC 3339 `generatedAt`；文件加载对缺失/不可读、无效 JSON 与超限文件统一抛出 `EvidenceError`，不降级部分结果。因投影尚未接入，静态输出不变性天然保持；CLI 暂不暴露 `--evidence`，避免先行出现会忽略输入的死参数。TDD：先写 `tests/core/evidence.test.ts` 并观察模块缺失 RED，再实现转绿，43 项（6 种 producer、30 余无效用例、加载与限长）全部通过。双语证据契约与 Roadmap 状态同步更新；本切片仅新增库模块与测试，无既有行为变更。
+
 ## 2026-12-31 v1.5 Evidence Contract 设计草案
 
 按路线图 v1.5 设计门槛，起草双语[证据契约提案](../evidence-contract.md)：定义版本化旁路 JSON envelope（producer/kind 命名空间、testId 关联、confidence、强制 provenance）、严格有界校验、fail-closed 投影以及 findings/分类/汇总/FTR/Trust Score/退出码/仅 FAKE 门禁的逐字节不变性保证，并列出实施完成所需的 fixture/invariance 证据。2026-12-31 维护者记录 6 项评审决定（上限定版：记录 ≤10,000、`id` ≤128、`summary` ≤500、producer 字段 ≤128、文件 ≤16 MiB；只支持 v2 `testId`；旁路 `--evidence` 可重复；置信度只留裸级别；首切片只做校验器与 fixtures、投影后置；允许可选 envelope 级信息性 `generatedAt`），双语草案已据此修订，状态为已记录决定、尚未批准实施。双语 Roadmap 的 v1.5 章节增加草案链接；同步修正双语测试身份契约中已过期的 v1.2.2 例外表述（与 2026-12-31 修订发布计划一致）。本次仅文档，无行为变更。

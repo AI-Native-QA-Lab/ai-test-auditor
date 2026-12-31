@@ -2,7 +2,7 @@
 
 # 证据契约提案（v1.5）
 
-**状态：独立评审草案；2026-12-31 已记录评审决定，尚未批准实施。** 本提案定义未来 semantic、mutation、runtime、coverage、requirement、change 等输入如何挂接到静态审计结果上，同时不改变任何静态结论。实施前仍必须单独批准本契约。见[迭代计划](../roadmap.md#v15--evidence-contract)。
+**状态：独立评审草案；2026-12-31 已记录评审决定。schema 校验器与 fixtures 已在本地实施（`src/core/evidence.ts`），报告投影与 `--evidence` CLI 参数后置到后续获批切片。** 本提案定义未来 semantic、mutation、runtime、coverage、requirement、change 等输入如何挂接到静态审计结果上，同时不改变任何静态结论。投影实施仍必须单独批准本契约。见[迭代计划](../roadmap.md#v15--evidence-contract)。
 
 ## 当前边界与依据
 
