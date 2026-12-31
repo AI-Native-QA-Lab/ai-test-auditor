@@ -310,9 +310,12 @@ export async function runCli(
   program
     .command('evidence-from-runtime')
     .description(
-      'Convert a Vitest/Jest JSON report into a v1.5 runtime evidence envelope',
+      'Convert a Vitest/Jest JSON, Playwright JSON, or JUnit XML report into a v1.5 runtime evidence envelope',
     )
-    .argument('<runtimeReport>', 'Vitest/Jest JSON report path')
+    .argument(
+      '<runtimeReport>',
+      'Vitest/Jest JSON, Playwright JSON, or JUnit XML report path',
+    )
     .requiredOption(
       '--review <path>',
       'v2 static review JSON path used to map tests to testId',

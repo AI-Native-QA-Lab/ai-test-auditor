@@ -1,5 +1,13 @@
 # 实施经验
 
+## 2026-12-31 Runtime 离线适配器扩展：Playwright JSON 与 JUnit XML
+
+在 `src/core/runtime-evidence.ts` 与 `ata evidence-from-runtime` 中直接统一支持三种主流离线运行报告格式（零新依赖，复用同一套 `testId` 唯一映射、16 MiB 普通文件分块读取与 `parseEvidenceEnvelope` 自检）：
+
+1. **Playwright JSON**（`playwright-adapter`）：递归遍历嵌套 `suites[].specs[].tests[]`，将 `expected`/`passed`、`unexpected`/`failed`/`timedOut`/`interrupted`、`skipped` 映射为 `runtime.test_passed`、`runtime.test_failed`、`runtime.test_skipped`。
+2. **JUnit XML**（`junit-xml-adapter`）：零依赖轻量解析 `<testcase>` 属性与 `<failure>`/`<error>`/`<skipped>` 子元素，按 `file`/`classname` + `line`（或唯一 `name`）映射 `testId`。
+3. TDD：先在 `tests/core/runtime-evidence.test.ts` 新增 Playwright 嵌套 suite 与 JUnit XML CLI 端到端测试观察 2 项 RED，实现后 6/6 GREEN，并同步更新双语 `evidence-contract.md`。
+
 ## 2026-12-31 第二个离线证据适配器：Vitest/Jest Runtime JSON -> v1.5 Evidence Envelope
 
 继续在 `develop` 上完成 `runtime` 离线证据适配器（纯离线 JSON 转换，不执行测试、不访问网络）：
