@@ -59,6 +59,45 @@ const fakeEnvelope = {
 };
 
 describe('CI-neutral advisory decision', () => {
+  it.each([
+    { total: 2 },
+    { assessed: 0 },
+    { fakeTestRatio: 50 },
+    { trustScore: 100 },
+  ])('rejects altered summary values: %j', (change) => {
+    expect(() =>
+      parseDecisionEnvelope({
+        ...fakeEnvelope,
+        audit: {
+          ...fakeEnvelope.audit,
+          summary: { ...fakeEnvelope.audit.summary, ...change },
+        },
+      }),
+    ).toThrow(DecisionError);
+  });
+
+  it.each([
+    { ruleId: 'UNKNOWN' },
+    { classification: 'STRONG' },
+    { severity: 'WARNING' },
+    { confidence: 'LOW' },
+  ])('rejects a finding outside the rule catalog: %j', (change) => {
+    const finding = { ...fakeEnvelope.audit.findings[0], ...change };
+    const summary = {
+      ...fakeEnvelope.audit.summary,
+      ...(change.classification === 'STRONG'
+        ? { assessed: 0, fake: 0, unassessed: 1, fakeTestRatio: 0 }
+        : {}),
+      ...(change.severity === 'WARNING' ? { trustScore: 90 } : {}),
+    };
+    expect(() =>
+      parseDecisionEnvelope({
+        ...fakeEnvelope,
+        audit: { ...fakeEnvelope.audit, findings: [finding], summary },
+      }),
+    ).toThrow(DecisionError);
+  });
+
   it('projects a valid static FAKE snapshot without source details', () => {
     const decision = createAdvisoryDecision(
       parseDecisionEnvelope(fakeEnvelope),
@@ -171,7 +210,7 @@ describe('CI-neutral advisory decision', () => {
             ruleId: 'UT004',
             severity: 'WARNING',
             classification: 'WEAK',
-            confidence: 'MEDIUM',
+            confidence: 'HIGH',
             filePath: 'tests/weak.test.ts',
             line: 5,
             message: 'Weak assertion.',

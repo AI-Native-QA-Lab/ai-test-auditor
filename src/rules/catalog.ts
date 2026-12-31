@@ -2,12 +2,19 @@ import type { Classification, Confidence, Severity } from '../core/types.js';
 
 export type RuleType = 'unit' | 'api' | 'e2e' | 'parser';
 
+export interface RuleOutcome {
+  readonly classification: Classification;
+  readonly severity: Severity;
+  readonly confidence: Confidence;
+}
+
 export interface RuleDefinition {
   readonly id: string;
   readonly type: RuleType;
   readonly classification: Classification;
   readonly severity: Severity;
   readonly confidence: Confidence;
+  readonly outcomes: readonly RuleOutcome[];
   readonly description: {
     readonly en: string;
     readonly zh: string;
@@ -18,6 +25,17 @@ export interface RuleDefinition {
   };
 }
 
+const weakHigh: RuleOutcome = {
+  classification: 'WEAK',
+  severity: 'WARNING',
+  confidence: 'HIGH',
+};
+const weakMedium: RuleOutcome = {
+  classification: 'WEAK',
+  severity: 'WARNING',
+  confidence: 'MEDIUM',
+};
+
 function rule(
   id: string,
   type: RuleType,
@@ -27,13 +45,22 @@ function rule(
   descriptionZh: string,
   evidenceBoundary: string,
   evidenceBoundaryZh: string,
+  options: {
+    readonly confidence?: Confidence;
+    readonly additionalOutcomes?: readonly RuleOutcome[];
+  } = {},
 ): RuleDefinition {
+  const confidence = options.confidence ?? 'HIGH';
   return {
     id,
     type,
     classification,
     severity,
-    confidence: 'HIGH',
+    confidence,
+    outcomes: [
+      { classification, severity, confidence },
+      ...(options.additionalOutcomes ?? []),
+    ],
     description: { en: description, zh: descriptionZh },
     evidenceBoundary: { en: evidenceBoundary, zh: evidenceBoundaryZh },
   };
@@ -49,26 +76,28 @@ export const RULE_CATALOG: readonly RuleDefinition[] = [
     'Unit 回调中没有能确认执行的 expect 或已绑定的 Node assert 调用；只在不透明 callback 或断言式导入 helper 中发现的断言会报告为 WEAK。',
     'An assertion-free callback may still have value through another mechanism; callback execution and imported helper behavior can remain uncertain.',
     '没有断言的回调可能通过其他机制产生价值；callback 执行状态和导入 helper 行为可能仍不确定。',
+    { additionalOutcomes: [weakMedium] },
   ),
   rule(
     'UT002',
     'unit',
     'FAKE',
     'CRITICAL',
-    'Matcher or Node native comparison assertion compares the same primitive literal on both sides.',
-    'matcher 或 Node 原生比较断言两侧比较相同的基本字面量。',
-    'The finding is limited to identical literal syntax.',
-    '该发现仅限于语法完全相同的字面量。',
+    'A positive equality matcher or Node equality assertion compares identical primitive literals.',
+    '正向等值 matcher 或 Node 等值断言比较相同基本字面量。',
+    'Negation, promise modifiers and non-equality comparisons are excluded.',
+    '排除取反、Promise 修饰符和非等值比较。',
   ),
   rule(
     'UT003',
     'unit',
     'FAKE',
     'CRITICAL',
-    'Matcher or Node native comparison assertion compares an expression with identical structural text.',
-    'matcher 或 Node 原生比较断言将表达式与结构完全相同的文本比较。',
+    'A positive equality matcher or Node equality assertion compares expressions with identical structural text.',
+    '正向等值 matcher 或 Node 等值断言比较结构完全相同的表达式。',
     'Semantically equivalent but differently written expressions are not inferred.',
     '不会推断写法不同但语义等价的表达式。',
+    { additionalOutcomes: [weakHigh] },
   ),
   rule(
     'UT004',
@@ -85,40 +114,42 @@ export const RULE_CATALOG: readonly RuleDefinition[] = [
     'unit',
     'FAKE',
     'CRITICAL',
-    'Catch block is empty or only logs to console; a recognized assertion in the try block makes the swallowed failure deterministic.',
-    'catch 块为空或只向 console 日志；try 块中有可识别断言时，吞掉断言失败属于确定性问题。',
-    'Without a recognized assertion in the try block, the caught error may be expected cleanup or probing and the finding is WEAK.',
-    'try 块中没有可识别断言时，被捕获的错误可能是预期清理或探测结果，发现项为 WEAK。',
+    'An empty or console-only catch is FAKE when a reachable assertion failure can reach it.',
+    '空 catch 或仅日志的 catch 在可达断言失败能传至该 catch 时为 FAKE。',
+    'Unawaited asynchronous assertions, intervening catches and overriding finally blocks do not establish a swallowed assertion.',
+    '未等待的异步断言、中间 catch 和覆盖控制流的 finally 无法证明断言失败被吞。',
+    { additionalOutcomes: [weakMedium] },
   ),
   rule(
     'UT011',
     'unit',
-    'FAKE',
-    'CRITICAL',
+    'WEAK',
+    'WARNING',
     'Matcher or Node native comparison assertion calls the same callee with structurally identical arguments on both sides.',
     'matcher 或 Node 原生比较断言两侧调用相同 callee 且参数结构相同。',
     'The rule does not judge two-call comparisons with different arguments.',
     '不会判断参数不同的双调用比较。',
+    { confidence: 'MEDIUM' },
   ),
   rule(
     'UT012',
     'unit',
     'FAKE',
     'CRITICAL',
-    'Callback contains a bare expect call without a matcher.',
-    '回调包含没有 matcher 的裸 expect 调用。',
-    'The rule reports the missing recognizable assertion, not missing side effects.',
-    '该规则报告缺少可识别断言，不判断是否缺少副作用。',
+    'A callback directly discards an expect call without a matcher.',
+    '回调直接丢弃没有 matcher 的 expect 调用。',
+    'Returned, assigned or passed factories can be used elsewhere and are not treated as discarded.',
+    '返回、赋值或传递的 factory 可能在其他位置使用，不视为已丢弃。',
   ),
   rule(
     'UT013',
     'unit',
     'FAKE',
     'CRITICAL',
-    'expect.assertions(0) appears with an actual matcher.',
-    'expect.assertions(0) 与实际 matcher 同时出现。',
-    'Only the explicit zero-count contradiction is reported.',
-    '仅报告明确的零计数矛盾。',
+    'An unconditional expect.assertions(0) and framework matcher occur directly in the same callback.',
+    '无条件 expect.assertions(0) 与框架 matcher 直接出现在同一回调中。',
+    'Conditional matchers and Node native assertions do not establish a framework count contradiction.',
+    '条件 matcher 和 Node 原生断言不能证明框架计数矛盾。',
   ),
   rule(
     'UT014',
@@ -235,10 +266,10 @@ export const RULE_CATALOG: readonly RuleDefinition[] = [
     'api',
     'FAKE',
     'CRITICAL',
-    'API request error is swallowed by an empty or console-only catch.',
-    'API 请求错误被空 catch 或 console-only catch 吞掉。',
-    'Only deterministic swallowed-error syntax is reported.',
-    '仅报告确定性的吞异常语法。',
+    'An awaited request from a Playwright request fixture or imported axios client is caught by an empty or console-only catch.',
+    '来自 Playwright request fixture 或导入 axios 客户端的已 await 请求被空 catch 或 console-only catch 捕获。',
+    'Unbound, shadowed or visibly replaced clients and methods, unreachable or unawaited requests, and overriding finally blocks are excluded. The expectedness of the failure remains unknown.',
+    '排除未绑定、被遮蔽或显式改写的客户端及方法、不可达或未 await 的请求，以及覆盖控制流的 finally。无法确定该错误是否符合预期。',
   ),
   rule(
     'E2E001',
@@ -249,6 +280,7 @@ export const RULE_CATALOG: readonly RuleDefinition[] = [
     'Playwright 流程中没有能确认执行的 expect 断言；只在不透明 callback 或断言式导入 helper 中发现的断言会报告为 WEAK。',
     'Action-only journeys may still be setup or exploration; callback execution and imported helper behavior can remain uncertain.',
     '只有操作的流程可能仍用于准备或探索。',
+    { additionalOutcomes: [weakMedium] },
   ),
   rule(
     'E2E002',
@@ -295,10 +327,11 @@ export const RULE_CATALOG: readonly RuleDefinition[] = [
     'e2e',
     'FAKE',
     'CRITICAL',
-    'An empty or console-only catch is FAKE when the try block contains a recognized assertion; otherwise the finding is WEAK.',
-    '空 catch 或 console-only catch 的 try 块中含有可识别断言时分类为 FAKE；否则分类为 WEAK。',
-    'Without an assertion in the try block, the caught error may be expected navigation, cleanup, or probing.',
-    'try 块中没有断言时，被捕获的错误可能来自预期导航、清理或探测。',
+    'An empty or console-only catch is FAKE when a reachable assertion failure can reach it, including awaited asynchronous matchers.',
+    '空 catch 或 console-only catch 在可达断言失败能传至该处时为 FAKE，包括已等待的异步 matcher。',
+    'Uncertain propagation, intervening catches and overriding finally blocks remain WEAK.',
+    '传播不确定、中间 catch 和覆盖控制流的 finally 保持为 WEAK。',
+    { additionalOutcomes: [weakMedium] },
   ),
   rule(
     'E2E007',
@@ -354,6 +387,17 @@ export const RULE_CATALOG: readonly RuleDefinition[] = [
 
 export function getRuleDefinition(ruleId: string): RuleDefinition | undefined {
   return RULE_CATALOG.find((definition) => definition.id === ruleId);
+}
+
+export function isRuleOutcome(ruleId: string, outcome: RuleOutcome): boolean {
+  return (
+    getRuleDefinition(ruleId)?.outcomes.some(
+      (allowed) =>
+        allowed.classification === outcome.classification &&
+        allowed.severity === outcome.severity &&
+        allowed.confidence === outcome.confidence,
+    ) ?? false
+  );
 }
 
 export function supportedRuleIds(): readonly string[] {

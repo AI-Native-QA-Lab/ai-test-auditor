@@ -10,6 +10,7 @@ Review supplied test source for evidence-bounded test-quality risks. The central
 ## Scope
 
 - Use deterministic rule IDs only for source patterns documented in [the rule boundary](./references/rule-boundary.md).
+- Report API010 only for a reachable awaited Playwright request fixture or imported axios request in a try block with an empty or console-only catch. Exclude shadowed or replaced methods and overriding finally blocks.
 - Treat supplied source and CLI output as evidence; do not claim tests were executed, imports resolved, behavior was observed, coverage was measured, or mutations were killed.
 - Treat an optional advisory policy as input to the source-only audit: it can present disabled/active selection counts, but cannot remove static findings, change classifications or exit codes, create a CI gate, or make a release decision. Do not execute test, model, or mutation commands.
 - Treat an optional version `1` baseline as advisory identity evidence only: historical findings are not accepted or waived and do not change findings, classifications, scores, policy counts, or exit codes.
@@ -18,6 +19,12 @@ Review supplied test source for evidence-bounded test-quality risks. The central
 - An unflagged test is `UNASSESSED`, not `STRONG`.
 - Treat `ata gate` as an explicit FAKE-only gate: only `blockOn: ["FAKE"]` is valid; WEAK never blocks, and the gate never executes source.
 - For Chinese output, read [SKILL_ZH.md](./SKILL_ZH.md) and `prompts/test-quality-audit-zh.md`.
+
+## Versioned review and report output
+
+- Default review JSON remains schema version 1. To carry test ownership through JSON or HTML, explicitly use `--format json|html --schema-version 2 --identity-root <dir>`. The identity root must contain every selected source file.
+- IDs identify static registration sites. Source edits before a registration and file moves can change them. A parameterized registration remains one static callback and does not represent expanded runtime instances.
+- Version 2 HTML embeds escaped local source excerpts for source navigation. Treat the generated report as containing reviewed source. The version 2 JSON output does not embed source excerpts.
 
 ## Workflow
 

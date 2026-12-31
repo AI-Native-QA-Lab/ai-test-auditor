@@ -30,7 +30,7 @@ jobs:
       - name: Audit changed test source and apply explicit gate
         run: |
           set +e
-          node dist/cli.js review tests --changed-since "$BASE_REF" --format json > audit.json
+          node dist/cli.js review tests --changed-since "$BASE_REF" --format json --schema-version 2 --identity-root "$GITHUB_WORKSPACE" > audit.json
           audit_exit=$?
           set -e
 

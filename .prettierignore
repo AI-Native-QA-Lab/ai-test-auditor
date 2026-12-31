@@ -1,0 +1,2 @@
+# Intentionally invalid TypeScript used to verify parser diagnostics.
+benchmarks/v1/parser-invalid.fixture.ts

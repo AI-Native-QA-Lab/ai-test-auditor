@@ -93,7 +93,7 @@ describe('explicit FAKE-only gate', () => {
               ruleId: 'UT004',
               severity: 'WARNING',
               classification: 'WEAK',
-              confidence: 'MEDIUM',
+              confidence: 'HIGH',
               filePath: testCase.filePath,
               line: 1,
               message: 'Weak assertion.',

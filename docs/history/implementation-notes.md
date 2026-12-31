@@ -1,5 +1,108 @@
 # 实施经验
 
+## 2026-12-31 PR #19 全量复核后 P2 收口（括号形式 strict 覆写与中文锚点）
+
+对 PR #19 全部 14 个提交（`493cbfe..89dc800`）与远端 CI（`quality`、`audit`、`audit-gate` 全部通过）完成双视角复核，确认无 P0/P1；仅剩 3 处可选 P2 本次一并修复：
+
+1. `src/core/native-assertions.ts`：抽出 `isStrictNamespaceAccess`，在 `isNamespaceAssertionMethod` 中统一覆盖点访问与括号访问下的 `assert['strict'] = ...`、`assert.strict['equal'] = ...`、`assert['strict'].equal = ...`、`assert['strict']['equal'] = ...` 动态覆写；`tests/core/extractor.test.ts` 新增 2 条回归（先观察到 2 项 RED，期望 `UT001` 实际得到 `UT002`，实现后转 GREEN）：括号覆写 `strict` 命名空间与嵌套断言方法后，命名空间绑定不再被信任。
+2. `docs/zh/roadmap.md`：TASK-019 验收锚点改为 `./rule-applicability.md#自动领域决策`，TASK-020 验收锚点改为 `./architecture.md#提取范围`，与中文标题保持一致。
+3. `docs/zh/test-identity.md`：两处 `../roadmap.md#task-031` 改为同目录 `./roadmap.md#task-031`。
+
+验证（sandbox 外全量重跑）：`npm run lint`、`npm run typecheck`、`npm run format:check`、`git diff --check` 通过；`npm test` 54/54 文件、699/699 用例通过；`npm run build` 通过；`npm run benchmark` 43/43 通过；`node dist/cli.js review benchmarks --format json` 按预期退出 `1`。静态边界不变：不执行被审计源码，不改变 `FAKE`/`WEAK`/`UNASSESSED`、FTR、Trust Score 与退出码契约。
+
+## 2026-12-31 v1.5 Evidence Contract 完整收口（HTML 双语投影与 XSS 安全）
+
+按用户要求完成 v1.5 最后一个切片（HTML 证据投影）：
+
+1. 在 `src/reporters.ts` 中抽离 `groupEvidenceRecords` 统一文本与 HTML 的确定性分组排序，新增 `renderEvidenceHtmlSection`（独立 `<section id="external-evidence">`，双语标题与仅建议声明、全字段 `escapeHtml` 防 XSS、支持空证据与解析诊断状态），通过 `renderHtml` 传入 `src/report-ownership.ts` 的 `renderOwnedHtml`（无证据时 HTML 逐字节不变）。
+2. 在 `src/cli.ts` 放开 `--schema-version 2 --format html --evidence ...`，接入 `renderHtml`；在 `tests/core/evidence-projection.test.ts` 覆盖中英文 HTML 渲染、`<script>`/`<img>` XSS 转义、空证据与 `PARSER001` 解析诊断状态。
+3. 同步更新双语 `docs/evidence-contract.md`、`docs/zh/evidence-contract.md`、`docs/roadmap.md`、`docs/zh/roadmap.md`。
+
+## 2026-12-31 node:assert strict、CaseBlock/ModuleBlock 回调解析与外层 helper 绑定保留（第五轮多 Agent 开发）
+
+针对第四轮 [Node/Callback Auditor] 确认的三项 P1/P2 问题，按 TDD 先在 `tests/core/audit.test.ts` 新增 3 项端到端失败测试观察 RED，再完成最小化修复：
+
+1. `node:assert` `strict` 形态识别（`src/core/native-assertions.ts`）：支持 `assert.strict.equal(...)`、`assert.strict(...)`、`require('node:assert').strict` 及 `node:assert/strict` 的 `strict` 命名绑定，并同步检测 `assert.strict` 及其子方法覆写。
+2. `resolveLocalCallback` 补齐 `CaseBlock`（`switch`）与 `ModuleBlock`（`namespace`）作用域（`src/core/callback-resolution.ts`、`src/core/scope-analysis.ts`）：防止 `switch` / `namespace` 内局部 helper 穿透绑定到外层假断言函数，同时支持解析 `switch` 分支内定义的局部 helper。
+3. `visibleNativeAssertionBindingsAt` 保留外层 helper 可见绑定（`src/core/extractor.ts`）：在回调外层节点（`callback.parent ?? callback`）而非 `callback.body` 过滤绑定，由 `nodeAssertionName` 在各调用点按 `isShadowedAtNode` 精确判定，避免测试内 `const ok = ...` 抹除顶层 helper 中的 `node:assert` 断言。
+
+## 2026-12-31 UT012 裸 expect 与 E2E007/E2E008/E2E009 漏报修复（第四轮多 Agent 开发）
+
+经第四轮只读静态分析审计发现三处高频 AI 测试漏报，按 TDD 新增 6 项失败用例观察 RED 后完成最小化修复：
+
+1. `UT012` 补齐 `await expect(...)` 及仅带 `.not`/`.resolves`/`.rejects` 的裸 `expect` 检测（`src/rules/utils.ts`）：在 `bareExpectCalls` 解包循环中纳入 `AwaitExpression` 与修饰符属性访问，防止此类无效断言逃逸为 `UNASSESSED`。
+2. `E2E009` 覆盖 `const` Locator 变量上的未 `await` 页面动作（`src/rules/e2e.ts`）：在 `isUnawaitedPageAction` 中复用 `isPageOrLocatorExpression`，捕获 `const btn = page.getByRole(...); btn.click();`。
+3. `E2E007` 与 `E2E008` 解耦并补齐异步修饰符（`src/rules/e2e.ts`）：`E2E007` 覆盖条件分支内的所有已识别 `expect` 断言，`E2E008` 补充捕获未 `await` 的 `.resolves`/`.rejects` 异步断言。
+
+## 2026-12-31 Playwright suite 提取、API/E2E 误报收窄与排序兜底（第三轮多 Agent 开发）
+
+结合第二轮复核遗留的 2 项 P2 与第三路只读静态分析审计新发现的 3 项问题，按 TDD 新增 4 项失败测试观察 RED 后完成修复：
+
+1. Playwright suite 提取补齐（`src/core/extractor.ts`、`tests/core/extractor.test.ts`）：在 `suiteRegistrationModifiers` 补充 `serial`、`parallel`、`fixme`，消除 `test.describe.serial/parallel/fixme` 内测试（含 `FAKE` 测试）被静默漏检的问题。
+2. `API001` / `E2E002` / `E2E010` 补齐 `hasCompleteAssertions()` 守卫（`src/rules/api.ts`、`src/rules/e2e.ts`）：避免含 `assert.ok(val, 'msg')`、`assert.rejects(...)` 等其他 `node:assert` 断言的测试被误报为“仅校验 status/URL/空 UI”。
+3. `E2E005` 排除 Playwright 非 CSS 引擎选择器（`src/rules/e2e.ts`）：在 `isUnstableSelector` 中放行 `text=`、`role=`、`data-testid=`、`data-test-id=`、`data-test=`、`internal:`，避免 `text=Sign in`、`text=Order #123` 被误判为不稳定 CSS 选择器。
+4. `statementMayExitEarly` 区分嵌套 `switch`/循环内无标签 `break`/`continue`（`src/rules/callback-execution.ts`）：不将内层 `switch` 的 `break;` 误判为外层函数块提前退出。
+5. `renderEvidenceTextLines` 补齐 `provenance.sourcePath`/`sourceLines`/`confidence.level`/`summary` 排序兜底键（`src/reporters.ts`），保证跨文件同 `producer@version` 与同 `record.id` 时仍严格全序。
+
+## 2026-12-31 静态规则准确性与 v1.5 证据契约验收补齐（第二轮多 Agent 复核）
+
+经两路只读子 Agent 并行审计静态规则边界与 v1.5 Evidence Contract 验收缺口，按 TDD 先新增 7 项失败用例观察 RED，随后最小化修复并同步双语规则文档：
+
+1. `UT008`/`E2E006` 排除 `expect.soft`（`src/rules/utils.ts`、`src/rules/unit.ts`、`src/rules/e2e.ts`）：在 `Assertion` 记录 `isSoft`，避免 Vitest/Playwright 不抛异常的软断言在空 `catch` 中误报 `FAKE`（降为 `WEAK`）。
+2. 本地 Helper 守卫提前退出传播（`src/rules/callback-execution.ts`）：在 `localHelperCallbackInvocation` 中对块与 `switch` 子句语句顺序追踪 `statementMayExitEarly`，使 `if (!ok) return; cb();` 之后的回调调用正确保持 `uncertain`（`WEAK`），不再误报 `UT002` `FAKE` 或漏报 `UT001` `WEAK`。
+3. `E2E006` 补全普通 `expect` 吞异常检测（`src/rules/e2e.ts`）：先检查空 `catch` 是否吞掉任意可达非软断言，再对 `WEAK` 回退检查 `containsPlaywrightCall`，消除 Playwright E2E 测试中 `try { expect(title).toBe('Dashboard'); } catch {}` 的 `FAKE` 漏报。
+4. `UT011` 收窄至正向等值比较（`src/rules/utils.ts`、`src/rules/unit.ts`）：为 `node:assert` 否定比较方法标记 `isNegated: true`，并在 `UT011` 补充 `isEquality`，消除 `assert.notStrictEqual(nextId(), nextId())` 与 `expect(nextId()).toBeLessThan(nextId())` 的 `WEAK` 误报。
+5. v1.5 证据投影确定性与验收补齐（`src/reporters.ts`、`src/cli.ts`、`tests/core/evidence-projection.test.ts`）：同 `kind` 组内按确定性字段排序（与 `--evidence` 顺序和 `generatedAt` 无关）；`protectEvidenceInputs` 拒绝重复 `--evidence` 文件并容错目录内断链；补齐 `review -> decision -> gate` 端到端不变性、`INVALID` 解析诊断 + `--evidence` 及 `--format json` 失败关闭回归。
+
+## 2026-12-31 多 Agent 复核后的 P1/P2 修复与加固
+
+经双视角代码与契约复核后，按 TDD 先补失败测试（确认 8 项 RED）再做最小修复，覆盖以下四类问题：
+
+1. `src/rules/source-flow.ts`：`isLocallyReachable` 在 `ts.CaseClause` 上检查 `parent.statements` 前序中断语句时，排除 `current === parent.expression`，避免将 `case <expr>:` 表达式中可达的断言或 Helper 回调误判为不可达（防止 `UT001` `FAKE` 误报）。
+2. `src/core/evidence.ts`：`loadEvidenceEnvelope` 改用 `open` + `handle.stat()`（校验 `isFile()` 与 `size <= 16 MiB`）+ 受限分块读取，消除非普通文件阻塞/OOM 风险与 `stat`/`readFile` TOCTOU；`requireGeneratedAt` 增加显式日历日期/闰年与 `00–23` 小时校验，拒绝 `Date.parse` 静默进位的非法时间戳（如 2 月 30 日、24 点）；`requireObject` 与 `requireExactKeys` 限制为 plain object 并使用 `Object.hasOwn`，拒绝原型链继承属性绕过。
+3. `src/cli.ts` 与 `src/reporters.ts`：新增 `protectEvidenceInputs` 在加载证据前拦截 `--evidence` 与显式输入或已发现测试文件的路径/inode 冲突（退出码 `2`）；放开无 `--evidence` 时的 `--schema-version 2 --format text` 以保持增删证据的退出码不变性；文本证据分组改用确定性码元排序并对单行字段折叠换行符。
+4. 双语文档同步：修正 `docs/zh/evidence-contract.md` 三处指向英文文档的站内链接为中文目标与锚点，并清理 `docs/roadmap.md` / `docs/zh/roadmap.md` 中 `TASK-003` 残留的 v1.2.2 阻塞表述。
+
+## 2026-12-31 v1.5 首个切片：Evidence schema 校验器与 fixtures
+
+按已记录的评审决定实施首个切片（报告投影与 `--evidence` CLI 参数后置）：新增 `src/core/evidence.ts`，提供严格结构校验（任意层级未知字段、必填字段、类型与版本）、定版边界（记录 ≤10,000、`id` ≤128、`summary` ≤500、producer 字段 ≤128、文件 ≤16 MiB 且先行限长）、记录 `kind` 的 producer 命名空间校验、重复 `id` 拒绝、只支持 v2 `testId` 的 `subject`、只含裸级别的 `confidence`、强制 `provenance`（含可选有序行范围）与可选 envelope 级 RFC 3339 `generatedAt`；文件加载对缺失/不可读、无效 JSON 与超限文件统一抛出 `EvidenceError`，不降级部分结果。因投影尚未接入，静态输出不变性天然保持；CLI 暂不暴露 `--evidence`，避免先行出现会忽略输入的死参数。TDD：先写 `tests/core/evidence.test.ts` 并观察模块缺失 RED，再实现转绿，43 项（6 种 producer、30 余无效用例、加载与限长）全部通过。双语证据契约与 Roadmap 状态同步更新；本切片仅新增库模块与测试，无既有行为变更。
+
+## 2026-12-31 v1.5 Evidence Contract 设计草案
+
+按路线图 v1.5 设计门槛，起草双语[证据契约提案](../evidence-contract.md)：定义版本化旁路 JSON envelope（producer/kind 命名空间、testId 关联、confidence、强制 provenance）、严格有界校验、fail-closed 投影以及 findings/分类/汇总/FTR/Trust Score/退出码/仅 FAKE 门禁的逐字节不变性保证，并列出实施完成所需的 fixture/invariance 证据。2026-12-31 维护者记录 6 项评审决定（上限定版：记录 ≤10,000、`id` ≤128、`summary` ≤500、producer 字段 ≤128、文件 ≤16 MiB；只支持 v2 `testId`；旁路 `--evidence` 可重复；置信度只留裸级别；首切片只做校验器与 fixtures、投影后置；允许可选 envelope 级信息性 `generatedAt`），双语草案已据此修订，状态为已记录决定、尚未批准实施。双语 Roadmap 的 v1.5 章节增加草案链接；同步修正双语测试身份契约中已过期的 v1.2.2 例外表述（与 2026-12-31 修订发布计划一致）。本次仅文档，无行为变更。
+
+## 2026-12-31 switch 子句内不可达回调调用的 P1 修复
+
+复核 `src/rules/source-flow.ts` 的 `isLocallyReachable` 时发现，语句前置中断检查仅覆盖 `ts.Block` 和 `ts.SourceFile`，未覆盖 `ts.CaseClause` / `ts.DefaultClause`，导致本地 Helper 在 `switch` 的 `case`/`default` 子句中 `break`/`return` 之后调用回调参数时仍被误计为不确定执行证据（将 `UT001` 降为 `WEAK`）。先在 `tests/core/fake-boundaries.test.ts` 新增 `switch` 子句正反回归，观察到 2 项预期 RED；随后将 `ts.isCaseOrDefaultClause(parent)` 纳入 `isLocallyReachable`，70 项 `fake-boundaries` 测试全部转绿，并同步双语规则文档。
+
+## 2026-12-31 TASK-031 发布计划修订与 TASK-030 版本验收收口
+
+维护者就 TASK-031 无法在 v1 快照中表达的共享 Helper 归属反例作出修订发布计划决定：不单独发布 v1.2.2，将 v1.2.2 的全部安全写入、API010 收窄、规则目录/快照校验以及 v1 Decision/Gate 歧义拒绝（退出码 `2`）直接合并进 v1.3。v1.3 中 opt-in v2 测试身份与归属（TASK-003）已通过完整 Review/Decision/Gate/Benchmark 契约，v1 保留原有 JSON 字段与 fail-closed 歧义拒绝行为，并继续如实记录同行互换 Helper 的 v1 相同快照边界。双语 `docs/roadmap.md`、`docs/zh/roadmap.md`、`docs/context.md` 与 `docs/zh/context.md` 已同步关闭 TASK-031 与 TASK-030 验收项；PR #19 仍保持 open、未合并、未打 tag 发布。
+
+## 2026-12-31 默认参数初始化器回调改写检查补齐
+
+复核发现本地 Helper 后续参数的默认初始化器（如 `function invoke(cb, unused = (cb = () => {}))` 或解构赋值 `unused = ({ cb } = replacement)`）可在进入函数体前改写回调参数，但此前 `hasPotentialWriteInScope` 仅扫描函数体，导致原始回调被误判为确定执行并触发 UT002 FAKE。先基于 `tests/core/fake-boundaries.test.ts` 中新增的五项正反回归观察到 3 项预期 RED（2 项无关/自身默认值正例通过）；随后将 `hasPotentialWriteInScope` 的扫描根类型扩展至 `ts.ParameterDeclaration`，并在 `localHelperCallbackInvocation` 中检查 `argumentIndex + 1` 之后的参数节点。修复后 `tests/core/fake-boundaries.test.ts` 全部 63 项通过。双语规则与 Roadmap 同步更新，TASK-031 发布决策与 TASK-030 版本结论继续阻塞。
+
+## 2026-12-24 表达式体 Helper 参数检查补齐
+
+P1 复核发现参数写入检查被 ts.isBlock 限制，表达式体箭头 Helper 的直接和解构写入仍可能将原始回调误认成确定执行，导致 UT002 FAKE 误报。新增四项正反回归，先观察两项 RED、两项正例通过；将 hasPotentialWriteInScope 的扫描根类型扩展为表达式并移除调用方块状函数体限制，复用原有词法遮蔽和写入位置检查。修复后 FAKE 边界与回调聚焦 59 项通过。中英文规则及 Roadmap 同步，TASK-031 发布决策与 TASK-030 保持阻塞。
+
+## 2026-12-24 空值合并短路的 P1 修复
+
+可达性复核发现 false、0、空字符串、括号布尔值及 BigInt 字面量后的 ?? 右侧仍被分析，导致不可执行的 UT002/API010 FAKE 误报。新增八项正反回归，观察六项 RED、两个 null 正例通过，再在共享 isExcludedBranch 中排除非空基本字面量的右侧，不求值未知表达式。修复后 FAKE 边界与 API010 聚焦 83 项通过。双语规则和 Roadmap 同步记录；TASK-031 发布决策及 TASK-030 继续阻塞。
+
+## 2026-12-24 回调参数改写的 P1 误报修复
+
+按优先级复核 Decision/Gate 输入与 Helper 执行证据，发现 Helper 回调参数在调用前被直接、解构或条件写入后，仍将传入回调视为确定执行并报告 UT002 FAKE。先增加五项正反回归，观察三项预期 RED；随后复用 hasPotentialWriteInScope，将调用前存在参数写入的执行证据降为不确定，UT001 保持 WEAK，不推断运行时的新目标。调用后的赋值和遮蔽作用域写入仍保留原有正例。聚焦 FAKE 边界与回调测试通过 49 项。双语规则与 Roadmap 同步；TASK-031 发布决策和 TASK-030 版本结论继续阻塞。
+
+## 2026-12-24 按优先级修复 Helper 回调可达性
+
+P0 复核未发现新的兼容归属修复点，TASK-031 发布决策保持阻塞。P1 复核发现本地 Helper 在 return/throw 后调用回调时，仍将该回调中的 UT002 视为 FAKE；if(false)/while(false) 中的参数调用也被错误计为不确定执行证据。先增加四项回归并观察全部 RED，再在参数调用分析中复用 isLocallyReachable，聚焦 FAKE 边界与回调测试通过 44 项。双语规则与 Roadmap 同步记录此边界，不引入运行或网络行为。
+
+## 2026-12-24 整体审查及循环可达性修复
+
+对 main 到 PR #19 的全部改动进行规格和规范审查，确认 source-only、保守 FAKE、显式 v2 身份迁移和已批准报告范围方向一致。审查发现 API010 会将 while(false) 和 for(;false;) 循环体及更新表达式中的请求视为可达。聚焦测试先出现 3 项预期 RED（误报 API010），修复共享 isExcludedBranch 后 API010 与 FAKE 边界测试共 66 项通过。保留 for 初始化和 do...while 首次执行的正例，双语规则文档同步说明。TASK-031 发布决策和 TASK-030 版本结论仍未批准。
+
 ## 迁移清单
 
 | 旧资料                                   | 新的规范位置                                                     |
@@ -334,3 +437,114 @@ GitHub 上 `naodeng/ai-test-auditor` 和 `AI-Native-QA-Lab/ai-test-auditor` 的�
 
 验证使用隔离副本，Node.js 26 下测试 23 个文件、385 项通过，lint、typecheck、format:check、build、benchmark 和 git diff --check 通过。普通 review benchmarks 预期退出 1。353 个本地 Markdown 链接无缺失，31 项任务的双语元数据、依赖无环、阶段与 Epic 归属通过检查。Node.js 20 和远端 CI 为 NOT_RUN。
 身份设计同时评审共享证据的归属、去重和评分影响。发布例外须记录场景、缓解、负责人和到期时间。本轮 Project 卡片修订尚未同步。
+
+## 2026-12-19 v1.2.2 首批实施
+
+已在本地实施 TASK-004 至 TASK-009、TASK-012，并完成 TASK-001 的复现与明确场景回归。报告写入先检查输入、已发现测试及显式配置、策略、基线和证据文件的路径与文件系统别名，再通过同目录独占临时文件写入和重命名。预期文件系统错误返回 2，意外错误继续传播。API010 仅报告有静态接收者与 await 证据的请求吞错；规则目录声明合法结果组合，分析器、快照和 Benchmark 共用目录。Audit 与 decision 共用分类与汇总公式。
+
+先以聚焦测试观察报告覆盖、非法结果、API010 误报及读取错误的 RED，再运行对应的 `npm exec -- vitest run tests/cli.test.ts tests/core/api010.test.ts tests/core/audit-input-errors.test.ts tests/core/decision.test.ts tests/core/benchmark.test.ts` 验证 GREEN。另以 `tests/core/report-write-errors.test.ts` 和 `tests/cli.test.ts` 观察意外写入错误及含空字节路径的 RED，修复后重跑通过。汇总重构先观察缺少模块的 RED，再以 `tests/core/summary.test.ts` 验证 GREEN。
+
+`npm run build` 后运行 `node tests/reproductions/ownership.mjs`：同行 WEAK 的 review/decision/gate 为 0/2/2，文件级及共享 helper 为 1/2/2；命名回调与嵌套套件为 1/0/1。交换同一行的 helper 函数体后，v1 快照仍完全相同而真实归属不同。脚本预期退出 1。上述源码仅由静态分析器读取。
+
+TASK-002 的[中英文身份契约草案](../test-identity.md)提出显式 opt-in v2、按注册位置生成 ID、逐 owner 记录证据和迁移矩阵，待独立审批。TASK-031 仍阻塞；未批准 v1.2.2 发布例外，须记录负责人、缓解与到期时间或调整计划。TASK-003 未实现。
+
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张刷新核对 TASK-001、002、004 至 009、012、031 的进度与证据。完成状态仅指本地验证，改动尚未提交或发布；002 和 031 标记阻塞。远端 CI 和 Node.js 20 未运行。
+
+## 2026-12-20 FAKE 规则复核与 AST 复用
+
+本地完成 TASK-010、TASK-013 和 TASK-014。逐条复核 FAKE 所需证据，收紧相等断言、catch/finally、直接丢弃的 expect、零计数 guard 和请求吞错等判断。补充不可达分支、遮蔽、方法替换、异步等待和跨框架注册的正反回归。规则决策记录于双语 FAKE 复核文档。
+
+先运行 `npm exec -- vitest run tests/core/fake-boundaries.test.ts tests/core/api010.test.ts --reporter=dot`，观察到 24 项预期失败。修复后聚焦回归通过。AST 复用与逐文件评估分别通过 `tests/core/parsed-source-reuse.test.ts` 和 `tests/core/file-analysis-lifetime.test.ts` 观察 RED，再实现并验证 GREEN。语料回归比较复用和重新解析时的完整公开结果，内部 AST 不进入序列化输出。
+
+使用 `npm run build` 和 `node benchmarks/performance/run.mjs --repetitions 1 --timeout-ms 300000 --output benchmarks/performance/after-ast-reuse-2026-12-20.json` 复测 16 组负载。全部通过，每文件一次主 AST 创建。基线与复测的耗时和峰值内存见双语性能文档。复测还包含基线之后的可达性修正，单次数据无法估计波动或单独归因于 AST 复用。
+
+TASK-011 已形成覆盖 31 个目录 ID 的双语适用范围草案，待评审并记录延期或获批变更决定。现有默认行为保持不变。TASK-002 的身份契约仍待独立审批，TASK-031 的 v1 归属歧义仍阻塞发布决策。
+
+本轮 `npm test` 通过 35 个文件、502 项。lint、typecheck、build、benchmark 和 `git diff --check` 通过。全仓格式检查初次发现基线 JSON 和 Skill 示例排版问题，已整理并重新检查。普通 review benchmarks 退出 1，结果为 44 个回调、12 个 FAKE、16 个 WEAK、16 个 UNASSESSED、0 个 INVALID。Node.js 20 和远端 CI 为 NOT_RUN。改动仅在本地，尚未提交或发布。
+
+## 2026-12-21 分析复用、发现范围与回归语料
+
+本地完成 TASK-015 至 TASK-018、TASK-020、TASK-021 和 TASK-023。测试级遍历与断言事实仅在当前评估中缓存。遍历、回调执行和本地 Helper 可达性分离。变更文件成员判断改用 Set，临时 Git 仓库测量后保留原扫描顺序。识别为 Node 框架的文件支持仅回调、Options、命名和空名称注册，未知包装函数保持未识别。
+
+聚焦测试先观察到缓存重复遍历、筛选重复查找、Node 注册及提取范围的预期失败。修复后对应测试通过。TASK-015 的 16 组负载记录单次耗时、峰值 RSS 和遍历次数。TASK-015 和 TASK-016 各有 36 组语料与类型的完整输出比较，结果与各自之前的构建一致。单次测量不足以估计波动，详见[性能记录](../zh/performance-baseline.md)。
+
+按路径审计新增可选 `scope` 元数据，区分发现、筛选、解析、候选注册、提取回调和诊断数量。参数化运行实例不展开。严格 JSON 消费方需允许新增字段，Decision 投影仍使用原有白名单。聚焦回归覆盖空目录、筛选、未解析回调、多条 Parser 诊断与退出码。该元数据不改变 Finding、评分或门禁输入。
+
+Benchmark 扩至 42 组，31 个规则 ID 均有正反样例。新增 16 个带来源记录的合成回归用例。最初将无效 Parser 样例命名为测试文件，导致普通目录审计返回 2。修复后使用显式 `*.fixture.ts` 路径供 Benchmark 读取，普通审计仍按支持的测试文件名扫描。样例源码从未执行。
+
+TASK-011 复核 31 个目录 ID 的适用矩阵。TASK-019 延期自动 API 推断，保留现有默认行为和显式类型覆盖。路由回归覆盖请求 Fixture、同名普通对象、混合框架和 Parser 诊断。身份契约仍待 TASK-002 独立审批，TASK-031 和 TASK-003 尚未实施。
+
+本地 Node.js 26.15.1 下，`npm test` 通过 45 个文件、519 项，lint、typecheck、format:check、build、benchmark 42/42 和 `git diff --check` 通过。普通 `review benchmarks` 返回预期的 1，提取 74 个回调，报告 23 个 FAKE、29 个 WEAK、22 个 UNASSESSED 和 0 个 INVALID。双语 31 项任务元数据及依赖无环检查通过。Node.js 20 和远端 CI 为 NOT_RUN。
+
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张刷新核对 TASK-011、015、016、017、018、019、020、021 和 023。卡片中的完成状态指本地验证，改动尚未提交或发布。
+
+## 2026-12-23 Epic 状态与证据同步
+
+已在 [GitHub Project](https://github.com/users/naodeng/projects/3) 更新并逐张重新加载核对 E1 至 E6 的正文与字段。E1 和 E6 因身份契约及其后续任务仍阻塞。E2 至 E5 的任务已有本地验证证据，证据字段为 Validated，Epic 保持 In progress，等待适用版本决策后关闭。E7 和 E8 未变更。
+
+TASK-002 的独立身份契约批准仍未取得，TASK-031、003 及依赖它们的工作继续保留。未批准 v1.2.2 发布例外。项目代码和文档尚未提交或发布，远端 CI 和 Node.js 20 仍为 NOT_RUN。
+
+复验通过 Node.js 26.15.1 下的 `npm test`（45 个文件、519 项）、lint、typecheck、format:check、build、benchmark（42/42）和 `git diff --check`。普通 `review benchmarks` 按预期返回 1，提取 74 个回调，包含 23 个 FAKE、29 个 WEAK、22 个 UNASSESSED 和 0 个 INVALID。
+
+## 2026-12-24 v1.2.2 与 v1.3 本地实施及验收同步
+
+按已批准的身份契约完成 opt-in v2 身份和归属链路，默认 v1 输出保持原样。TASK-003 覆盖 Review JSON、Envelope 投影、Decision、Gate 和 Benchmark。TASK-022 将基准 Manifest 迁移到 v2，保留 v1 reader，验证错 owner、遗漏、多余、重复、共享 Helper 和可选证据偏移。新增共享断言用例后，`npm run benchmark` 通过 43/43。v1.2.2 发布例外仍未批准，TASK-031 继续阻塞。
+
+TASK-026 至 TASK-029 本地完成。文本和 HTML 报告先呈现审计范围及分类数量，再说明评分；opt-in v2 HTML 可从 Finding 导航到所属测试和证据，并提供转义后的源码片段。已按批准原型在相同数据、状态和视口下比较桌面、移动端及 Parser 页面，截图保存在 `docs/prototypes/`。双语 README、架构、需求、规则、上下文、Roadmap、Skill 和 Prompt 已同步。TASK-024 已把 Benchmark 加入本地 CI 验证命令，但 Node.js 20 与远端 CI 仍为 NOT_RUN，TASK-030 不得关闭。
+
+TDD 记录包含 `tests/core/benchmark-ownership.test.ts` 对遗漏 owner 检查的 RED、`tests/report-ownership.test.ts` 对零分母解释和报告顺序的 RED。修正后相关回归及全量套件通过。此次补充 `process` 和 `URL` 的显式 Node 模块导入，并整理全部 Prettier 标记文件。
+
+本地 Node.js 26.15.1 下 `npm test` 通过 52 个文件、576 项；lint、typecheck、format:check、build、benchmark（43/43）和 `git diff --check` 通过。普通 `node dist/cli.js review benchmarks --format json` 退出 `1` 是刻意包含 FAKE finding 的预期结果，审计摘要为 76 个测试、25 个 FAKE、29 个 WEAK、22 个 UNASSESSED、0 个 INVALID。没有运行 Node.js 20 或远端 CI。
+
+复核 TASK-024 命令文档时发现根级 `AGENTS.md` 和中英文贡献指南列出 build 与 review 检查，但遗漏了 CI 中已运行的 `npm run benchmark`。已在三处补充相同本地命令，避免贡献者跳过 43 组 corpus conformance 检查。该变更只涉及命令清单，benchmark 合约与 CI 工作流不变。
+
+PR 前的规格与标准审查发现，默认 v1 Review JSON 仍序列化了新增 `scope`，与已批准的 v1 原形兼容契约冲突。先运行 `npm exec -- vitest run tests/core/identity-v2.test.ts`，观察到 1 项预期失败，具体为 v1 JSON 意外包含 `scope`；保留内部 scope 和文本报告，并将 JSON 投影限制为 v2 后，`npm exec -- vitest run tests/core/identity-v2.test.ts tests/core/extraction-scope.test.ts` 通过 2 个文件、14 项。中英文架构和 TASK-020 已澄清该边界。
+
+标准审查还发现中英文 Skill 各重复一段版本化报告说明，且中文 Skill 链接到英文规则边界。已去重并新增中文边界参考。
+
+此前身份实现的 RED/GREEN 命令也已从本轮会话记录复核并补全：先运行 `npm exec -- vitest run tests/core/identity-v2.test.ts --reporter=verbose`，CLI 尚不支持 v2 时 2 项失败、1 项通过；实现后同命令通过 1 个文件、3 项。随后运行 `npm exec -- vitest run tests/core/identity-v2.test.ts tests/github-reference-workflow.test.ts --reporter=dot`，观察到 5 项版本投影预期失败；修正后 `npm exec -- vitest run tests/core/identity-v2.test.ts tests/core/identity-decision.test.ts tests/github-reference-workflow.test.ts --reporter=verbose && npm run typecheck` 通过 3 个文件、25 项及 typecheck。
+
+Benchmark ownership 与报告摘要先运行 `npm exec -- vitest run tests/report-ownership.test.ts tests/core/benchmark-ownership.test.ts tests/ci-validation.test.ts --reporter=dot`，观察到 2 项失败、14 项通过；同命令在修复后通过 3 个文件、16 项。报告视觉顺序的 RED 命令为 `npm exec -- vitest run tests/report-ownership.test.ts --reporter=dot`，观察到 1 项失败；`npm exec -- vitest run tests/report-ownership.test.ts tests/reporters.test.ts tests/core/identity-v2.test.ts` 后续通过 3 个文件、37 项。
+
+[GitHub Project](https://github.com/users/naodeng/projects/3) 已逐张更新并重新加载核对 TASK-002、003、022、024–031 与 E1、E6、E7、E8。完成卡表示实现或验证完成，不表示版本已发布。TASK-024 已待远端 CI 证据；TASK-030 与 TASK-031 仍受发布门槛阻塞。
+
+## PR #19 与远端 CI 验收
+
+已将本地改动提交为 `493cbfe64c166803acfc749438ed015b33fc7792` 并推送到 `codex/v1.2.2-v1.3-static-audit`，创建指向 `main` 的 [PR #19](https://github.com/AI-Native-QA-Lab/ai-test-auditor/pull/19)。PR 保持 open，未合并。
+
+PR 的 GitHub Actions run 66 在 Node.js 20 下通过：`npm ci`、测试、lint、typecheck、format check、build、43 组 benchmark 与普通 benchmark review 退出码检查均通过。独立 Audit Reference 与 Audit Gate Reference workflow 也通过。[CI run](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51497094064) 为 TASK-024 提供远端证据。TASK-030 和 TASK-031 仍等待 v1.2.2 发布门槛与例外决策，不作发布或合并处理。
+
+TASK-031 的可表达 v1 路径、保守拒绝行为与相同快照反例已有[聚焦回归](../../tests/core/identity-v1-compatibility.test.ts)，完整 0/1/2 CLI 链路由[回归矩阵](../../tests/core/cli-chain.test.ts)覆盖。Roadmap 标记该验收为完成；发布决策仍未获批准，v1.2.2 与 TASK-030 继续阻塞。
+
+## TASK-031 拒绝歧义 v1 归属
+
+复核发现，v1 Decision 对同一行匹配多个测试记录的 finding 会重复用于分类，仍可能接受无法确定 owner 的 envelope。现在每条 v1 非 Parser finding 必须按文件和源码行范围唯一匹配一条测试记录；零条或多条匹配都会使 Decision 和 Gate 返回 `2`。不修改 v1 Review JSON 字段，也不改变无歧义输入的 `0`/`1`/`2` 结果。
+
+TDD：先在 `tests/core/cli-chain.test.ts` 增加两个同一行测试共享 FAKE Helper 的端到端用例，运行 `npm exec -- vitest run tests/core/cli-chain.test.ts --reporter=dot`，观察到 1 项失败、8 项通过：Decision 实际返回 `0`，预期为 `2`。实现唯一行范围匹配并更新 `tests/core/identity-v1-compatibility.test.ts` 后，运行 `npm exec -- vitest run tests/core/cli-chain.test.ts tests/core/identity-v1-compatibility.test.ts --reporter=dot`，两个文件、18 项通过。
+
+完整本地验证：`npm test` 通过 52 个文件、577 项；`npm run lint`、`npm run typecheck`、`npm run format:check`、`npm run build` 和 `git diff --check` 通过。`npm run benchmark` 通过 43/43。构建后 `node dist/cli.js review benchmarks --format json` 按预期返回 `1`，汇总 76 个测试、25 FAKE、29 WEAK、22 UNASSESSED、0 INVALID；默认 v1 JSON 的 `scope` 为 null。
+
+边界：相同 v1 tests、findings 和 summary 仍不能证明 Helper 调用图所有权；新的校验会拒绝歧义快照而不猜测 owner。TASK-031 发布决策仍待批准，v1.2.2 与 TASK-030 继续阻塞。
+
+## 2026-12-24 Roadmap、PR 与 Project 证据同步
+
+复核发现双语 Roadmap 摘要仍引用较早的 CI run 68，并称测试归属和 CLI 链路待验证，与 TASK-031 已完成的唯一匹配修复不一致。现已同步英文与中文摘要：记录 v1 Decision/Gate 对零个或多个文件/行范围匹配的拒绝行为、保留 v1 JSON 结构、opt-in v2 ownership 链路证据及共享 Helper 发布限制。
+
+PR #19 描述已更新至提交 `17b43c70feff6cee6b906ea7331485b920ab5d8c`，包含本地 577 项测试及 lint、typecheck、format、build、benchmark 43/43 证据。Node.js 20 的 GitHub Actions CI run 70、Audit Reference run 12、Audit Gate Reference run 11 均通过。GitHub Project 的 TASK-031 与 TASK-030 卡片已追加中英文实现/验证说明，字段保持 `In Progress / Blocked / Blocked`；TASK-031 发布决策仍未批准，TASK-030 继续阻塞。PR 保持 open 且 unmerged，没有发布或合并操作。
+
+## 2026-12-24 Roadmap 验收矩阵对齐
+
+逐项复核 v1.2.2 与 v1.3 的里程碑验收标准，对已有 task 证据的安全修复、API010、快照契约、验证、完整归属/CLI 矩阵、规则与 Benchmark、性能、发现范围以及报告/双语材料标记完成。v1.2.2 发布决策、TASK-031 的共享 Helper 例外或修订计划，以及 TASK-030 版本结论继续未完成。
+
+TASK-025 增加同行测试共享 FAKE Helper 的退出码行：Review `1`、Decision `2`、Gate `2`；移除“TASK-003 完成后再验证”的过期说明。TASK-024 的远端验收证据更新为提交 `85203fc` 的 Node.js 20 CI run 72。上述变更只校准计划状态与说明，不修改运行行为；双语 Roadmap 的验收项和退出码表保持对应。
+
+## 2026-12-31 v1.5 证据投影切片本地实施
+
+在 `src/core/evidence.ts`、`src/cli.ts` 和 `src/reporters.ts` 本地实施 v1.5 证据投影切片：
+
+- `validateEvidenceSubjects` 对全部外部证据记录的 `subject.testId` 执行失败关闭校验，未知 `testId` 抛出 `EvidenceError`。
+- `ata review` 新增可重复参数 `--evidence <path>`，要求 `--schema-version 2`，并将全部证据路径纳入 `protectReportInputs` 输出碰撞保护；`EvidenceError` 统一映射为退出码 `2`。
+- `--format text` 允许在提供 `--evidence` 时配合 `--schema-version 2` 输出中英文独立的 `External evidence` / `外部证据` 章节（按 `kind` 分组展示 producer、confidence、provenance、testId 与 summary，空记录 envelope 展示明确提示）；未传 `--evidence` 时文本输出保持逐字节不变。
+- `--format json` 保持逐字节不变（绝不嵌入外部证据），退出码严格由静态 `result.summary` 决定；`--format html` 与 `--evidence` 组合显式抛出 `EvidenceError` 并退出 `2`（HTML 证据投影仍后置）。
+
+TDD：先编写 `tests/core/evidence-projection.test.ts` 并运行 `npx vitest run tests/core/evidence-projection.test.ts`，观察到 7 项预期 RED 失败（缺少 `validateEvidenceSubjects` 与未知参数 `--evidence`）；完成实现后同命令通过 7/7 GREEN。双语 `evidence-contract.md` 与 `roadmap.md` 已同步更新。

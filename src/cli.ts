@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 
 import { pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
-import { rename, rm, writeFile } from 'node:fs/promises';
+import { open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, basename, join, resolve } from 'node:path';
 import { Command, CommanderError, Option } from 'commander';
-import { auditPath, InputPathError, type ReviewType } from './core/audit.js';
+import {
+  auditPath,
+  InputPathError,
+  isFileSystemError,
+  type ReviewType,
+} from './core/audit.js';
+import { scanFiles } from './core/scanner.js';
 import { ChangedFilesError } from './core/changed-files.js';
 import {
   renderHtml,
@@ -15,6 +22,12 @@ import {
 } from './reporters.js';
 import { SemanticReportError, loadSemanticReport } from './core/semantic.js';
 import { MutationReportError, loadMutationReport } from './core/mutation.js';
+import {
+  EvidenceError,
+  loadEvidenceEnvelope,
+  validateEvidenceSubjects,
+  type EvidenceEnvelope,
+} from './core/evidence.js';
 import { PolicyError } from './core/policy.js';
 import { BaselineError } from './core/baseline.js';
 import {
@@ -94,12 +107,27 @@ export async function runCli(
       '--mutation-report <path>',
       'versioned offline mutation-evidence JSON',
     )
+    .option(
+      '--evidence <path>',
+      'versioned offline external-evidence envelope JSON (repeatable)',
+      (value: string, previous: string[]) => [...previous, value],
+      [] as string[],
+    )
     .option('--policy <path>', 'versioned advisory policy JSON')
     .option('--baseline <path>', 'versioned advisory finding-baseline JSON')
     .addOption(
       new Option('--format <format>', 'output format')
         .choices(['text', 'json', 'html'])
         .default('text'),
+    )
+    .addOption(
+      new Option('--schema-version <version>', 'review identity schema version')
+        .choices(['1', '2'])
+        .default('1'),
+    )
+    .option(
+      '--identity-root <dir>',
+      'required source root for schema version 2',
     )
     .option('--locale <locale>', 'human-readable report locale', 'en')
     .option('--output <path>', 'write the report to a file')
@@ -117,6 +145,8 @@ export async function runCli(
         options: {
           readonly type: ReviewType;
           readonly format: OutputFormat;
+          readonly schemaVersion: '1' | '2';
+          readonly identityRoot?: string;
           readonly locale: string;
           readonly output?: string;
           readonly printOutputPath?: boolean;
@@ -124,17 +154,29 @@ export async function runCli(
           readonly changedSince?: string;
           readonly semanticReport?: string;
           readonly mutationReport?: string;
+          readonly evidence: readonly string[];
           readonly policy?: string;
           readonly baseline?: string;
         },
       ) => {
         const locale = parseReportLocale(options.locale);
+        const hasEvidence = options.evidence.length > 0;
+        if (hasEvidence && options.schemaVersion !== '2') {
+          throw new EvidenceError('Evidence requires --schema-version 2.');
+        }
+        const sources = new Map<string, string>();
         const result = await auditPath(inputPath, {
           type: options.type,
           configPath: options.config,
           changedSince: options.changedSince,
           policyPath: options.policy,
           baselinePath: options.baseline,
+          schemaVersion: options.schemaVersion,
+          identityRoot: options.identityRoot,
+          onSource:
+            options.schemaVersion === '2' && options.format === 'html'
+              ? (path, source) => sources.set(path, source)
+              : undefined,
         });
         const semantic = options.semanticReport
           ? await loadSemanticReport(options.semanticReport)
@@ -142,16 +184,43 @@ export async function runCli(
         const mutation = options.mutationReport
           ? await loadMutationReport(options.mutationReport)
           : undefined;
+        const evidence: EvidenceEnvelope[] = [];
+        if (options.evidence.length > 0) {
+          await protectEvidenceInputs(inputPath, options.evidence);
+        }
+        for (const path of options.evidence) {
+          evidence.push(await loadEvidenceEnvelope(path));
+        }
+        if (evidence.length > 0) {
+          validateEvidenceSubjects(evidence, result.tests);
+        }
         const rendered = { ...result, semantic, mutation };
         const text =
           options.format === 'json'
             ? renderJson(rendered)
             : options.format === 'html'
-              ? renderHtml(rendered, locale)
-              : renderText(rendered, locale);
+              ? renderHtml(
+                  rendered,
+                  locale,
+                  sources,
+                  evidence.length > 0 ? evidence : undefined,
+                )
+              : renderText(
+                  rendered,
+                  locale,
+                  evidence.length > 0 ? evidence : undefined,
+                );
         const outputPath =
           options.output ?? defaultReportOutputPath(options.format, locale);
         if (outputPath) {
+          await protectReportInputs(inputPath, outputPath, [
+            options.config,
+            options.policy,
+            options.baseline,
+            options.semanticReport,
+            options.mutationReport,
+            ...options.evidence,
+          ]);
           await writeReport(outputPath, text);
           if (options.printOutputPath)
             io.stderr(`Report written to: ${resolve(outputPath)}\n`);
@@ -242,6 +311,10 @@ export async function runCli(
       io.stderr(`Error: ${error.message}\n`);
       return 2;
     }
+    if (error instanceof EvidenceError) {
+      io.stderr(`Error: ${error.message}\n`);
+      return 2;
+    }
     if (error instanceof PolicyError) {
       io.stderr(`Error: ${error.message}\n`);
       return 2;
@@ -266,13 +339,118 @@ export async function runCli(
   }
 }
 
-async function writeReport(path: string, text: string): Promise<void> {
-  const temporary = join(dirname(path), `.${basename(path)}.tmp`);
+async function protectEvidenceInputs(
+  inputPath: string,
+  evidencePaths: readonly string[],
+): Promise<void> {
   try {
-    await writeFile(temporary, text, 'utf8');
+    const input = await stat(inputPath);
+    const discovered = input.isDirectory() ? await scanFiles(inputPath) : [];
+    const protectedTargets = [inputPath, ...discovered];
+    const targetStats = await Promise.all(
+      protectedTargets.map(async (target) => {
+        const stats = await stat(target).catch((error: unknown) => {
+          if (isFileSystemError(error) && error.code === 'ENOENT') {
+            return undefined;
+          }
+          throw error;
+        });
+        return { path: target, resolved: resolve(target), stats };
+      }),
+    );
+    const seenResolved = new Set<string>();
+    const seenInodes = new Set<string>();
+    for (const evidencePath of evidencePaths) {
+      const evidenceResolved = resolve(evidencePath);
+      const evidenceStats = await stat(evidencePath).catch(() => undefined);
+      const inodeKey =
+        evidenceStats !== undefined && evidenceStats.ino !== 0
+          ? `${evidenceStats.dev}:${evidenceStats.ino}`
+          : undefined;
+      if (
+        seenResolved.has(evidenceResolved) ||
+        (inodeKey !== undefined && seenInodes.has(inodeKey))
+      ) {
+        throw new InputPathError(`Duplicate evidence path: ${evidencePath}`);
+      }
+      seenResolved.add(evidenceResolved);
+      if (inodeKey !== undefined) seenInodes.add(inodeKey);
+
+      for (const target of targetStats) {
+        if (
+          evidenceResolved === target.resolved ||
+          (evidenceStats !== undefined &&
+            target.stats !== undefined &&
+            evidenceStats.ino !== 0 &&
+            evidenceStats.dev === target.stats.dev &&
+            evidenceStats.ino === target.stats.ino)
+        ) {
+          throw new InputPathError(
+            `Evidence path conflicts with input: ${evidencePath}`,
+          );
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof InputPathError) throw error;
+    if (!isFileSystemError(error)) throw error;
+    throw new InputPathError(`Input path cannot be read: ${inputPath}`);
+  }
+}
+
+async function protectReportInputs(
+  inputPath: string,
+  outputPath: string,
+  otherPaths: readonly (string | undefined)[],
+): Promise<void> {
+  const output = await stat(outputPath).catch((error: unknown) => {
+    if (!isFileSystemError(error)) throw error;
+    if (error.code === 'ENOENT') return undefined;
+    throw new InputPathError(`Report cannot be written: ${outputPath}`);
+  });
+  if (!output) return;
+
+  try {
+    const input = await stat(inputPath);
+    const files = input.isDirectory() ? await scanFiles(inputPath) : [];
+    const paths = [inputPath, ...files, ...otherPaths];
+    for (const path of paths) {
+      if (!path) continue;
+      const protectedFile = await stat(path);
+      if (
+        resolve(path) === resolve(outputPath) ||
+        (output.ino !== 0 &&
+          output.dev === protectedFile.dev &&
+          output.ino === protectedFile.ino)
+      ) {
+        throw new InputPathError(`Report output conflicts with input: ${path}`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof InputPathError) throw error;
+    if (!isFileSystemError(error)) throw error;
+    throw new InputPathError(`Input path cannot be read: ${inputPath}`);
+  }
+}
+
+async function writeReport(path: string, text: string): Promise<void> {
+  const temporary = join(
+    dirname(path),
+    `.${basename(path)}.${randomUUID()}.tmp`,
+  );
+  let created = false;
+  try {
+    const file = await open(temporary, 'wx');
+    created = true;
+    try {
+      await file.writeFile(text, 'utf8');
+    } finally {
+      await file.close();
+    }
     await rename(temporary, path);
-  } catch {
-    await rm(temporary, { force: true });
+  } catch (error) {
+    if (created) await rm(temporary, { force: true }).catch(() => undefined);
+    if (!isFileSystemError(error)) throw error;
     throw new InputPathError(`Report cannot be written: ${path}`);
   }
 }

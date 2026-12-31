@@ -95,6 +95,13 @@ describe('benchmark manifest and runner', () => {
       }),
     ],
     [
+      'unsupported rule classification',
+      manifest('fixture.test.ts', {
+        expectedFindings: [{ ruleId: 'UT002', classification: 'WEAK' }],
+        nonTriggers: [],
+      }),
+    ],
+    [
       'duplicate case ID',
       {
         version: '1',

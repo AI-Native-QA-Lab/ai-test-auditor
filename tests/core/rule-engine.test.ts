@@ -495,14 +495,14 @@ it('keeps the fixture inventory closed', () => {
     expect(ids(nodeTest)).not.toContain('UT011');
   });
 
-  it('keeps deterministic equal-literal failures in Node negative assertions visible', () => {
+  it('does not classify a failing Node negative assertion as a tautology', () => {
     const nodeTest = testCase('{ assert.notStrictEqual(3, 3); }', {
       framework: 'node-test',
       type: 'unknown',
       nativeAssertionBindings: [{ localName: 'assert', kind: 'namespace' }],
     });
 
-    expect(ids(nodeTest)).toContain('UT002');
+    expect(ids(nodeTest)).not.toContain('UT002');
   });
 
   it('does not treat a same-named application function as a Node assertion', () => {
@@ -1031,7 +1031,7 @@ it('keeps the fixture inventory closed', () => {
     ).not.toContain('API009');
   });
 
-  it('reports API010 when an API request error is swallowed', () => {
+  it('does not infer an API client from an unbound request name', () => {
     expect(
       ids(
         testCase(
@@ -1041,7 +1041,7 @@ it('keeps the fixture inventory closed', () => {
           { type: 'api' },
         ),
       ),
-    ).toContain('API010');
+    ).not.toContain('API010');
     expect(
       ids(
         testCase(

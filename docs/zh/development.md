@@ -37,6 +37,8 @@ git diff --check
 `npm run format` 会改写文件；验证使用 `format:check`。生成的 `dist/` 被忽略；CLI 检查前应重建。
 `vitest.config.ts` 将本地测试发现限制为 `tests/**/*.test.ts`，并排除托管的 `.worktrees/**`；benchmark 源码仍是静态 fixture，不会作为测试执行。
 
+v1 归属限制与失败关闭拒绝行为由 `tests/core/identity-v1-compatibility.test.ts` 与 `tests/core/cli-chain.test.ts` 覆盖。
+
 v1.2 目录目标是 10 条 Unit、10 条 API、10 条 E2E 规则，另有 Parser。`npm run benchmark` 只报告 fixture 一致性。
 
 ## 规则实现清单
@@ -56,6 +58,6 @@ v1.2 目录目标是 10 条 Unit、10 条 API、10 条 E2E 规则，另有 Parse
 
 ## CI
 
-GitHub workflow 在 Node 20 下运行同样的 test、lint、typecheck、format check 和 build。它不把 benchmark 源码当作被执行测试，也不作外部发布决策。
+GitHub workflow 在 Node 20 下运行 test、lint、typecheck、format check、build 和 `npm run benchmark`。它不把 benchmark 源码当作被执行测试，也不作外部发布决策。
 
 `audit-reference.yml` 是独立示例：`pull_request` 使用 base SHA，手动运行需要 `base-ref`，两份 JSON 工件写入 GitHub Job Summary，且不创建 PR 评论。

@@ -1,5 +1,8 @@
 import * as ts from 'typescript';
-import { visitExecutableNodes } from './ast-traversal.js';
+import {
+  visitExecutableNodes,
+  type ExecutableTraversal,
+} from './ast-traversal.js';
 import { resolveLocalCallback } from '../core/callback-resolution.js';
 import {
   isNodeComparisonMethod,
@@ -22,6 +25,7 @@ export interface Assertion {
   readonly actual: ts.Expression;
   readonly matcherName: string;
   readonly isNegated: boolean;
+  readonly isSoft: boolean;
   readonly isPolled: boolean;
   readonly pollResultKnown: boolean;
   readonly hasPromiseModifier: boolean;
@@ -29,11 +33,14 @@ export interface Assertion {
 
 interface ExpectFactoryCall {
   readonly actual: ts.Expression | undefined;
+  readonly isSoft: boolean;
   readonly isPolled: boolean;
   readonly pollResultKnown: boolean;
 }
 
 export function sourceFileFor(testCase: TestCase): ts.SourceFile {
+  if (testCase.analysisContext?.sourceFile)
+    return testCase.analysisContext.sourceFile;
   const source = testCase.analysisContext?.source ?? testCase.source;
   const scriptKind = testCase.filePath.endsWith('.tsx')
     ? ts.ScriptKind.TSX
@@ -83,10 +90,11 @@ export function expectCalls(
   expectBindings?: readonly string[],
   framework?: Framework,
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
   const calls: ts.CallExpression[] = [];
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -107,11 +115,12 @@ export function nativeAssertionCalls(
   framework: Framework = 'unknown',
   bindings: readonly NativeAssertionBinding[] = [],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
-  if (framework === 'playwright') return [];
+  if (framework === 'playwright' || bindings.length === 0) return [];
 
   const calls: ts.CallExpression[] = [];
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (!ts.isCallExpression(node)) return;
@@ -127,24 +136,52 @@ export function bareExpectCalls(
   expectBindings?: readonly string[],
   framework?: Framework,
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
   return expectCalls(
     sourceFile,
     expectBindings,
     framework,
     rootCallbackStart,
+    visit,
   ).filter((call) => {
-    const parent = call.parent;
-    if (ts.isPropertyAccessExpression(parent) && parent.expression === call) {
-      return false;
+    let expression: ts.Expression = call;
+    while (
+      ts.isParenthesizedExpression(expression.parent) ||
+      ts.isAsExpression(expression.parent) ||
+      ts.isTypeAssertionExpression(expression.parent) ||
+      ts.isNonNullExpression(expression.parent) ||
+      ts.isAwaitExpression(expression.parent) ||
+      (ts.isPropertyAccessExpression(expression.parent) &&
+        expression.parent.expression === expression &&
+        ['not', 'resolves', 'rejects'].includes(expression.parent.name.text))
+    )
+      expression = expression.parent;
+    const parent = expression.parent;
+    if (ts.isExpressionStatement(parent) || ts.isVoidExpression(parent))
+      return true;
+    if (
+      ts.isPropertyAccessExpression(call.expression) &&
+      call.expression.name.text === 'poll'
+    ) {
+      let owner: ts.Node | undefined = call.parent;
+      while (owner && !ts.isFunctionLike(owner)) owner = owner.parent;
+      if (
+        owner &&
+        localHelperName(owner) &&
+        isReturnedExpression(call, owner)
+      ) {
+        return !isReturnedPollFactoryUsedAsMatcher(
+          call,
+          sourceFile,
+          expectBindings,
+          framework,
+          rootCallbackStart,
+          visit,
+        );
+      }
     }
-    return !isReturnedPollFactoryUsedAsMatcher(
-      call,
-      sourceFile,
-      expectBindings,
-      framework,
-      rootCallbackStart,
-    );
+    return false;
   });
 }
 
@@ -154,6 +191,7 @@ function isReturnedPollFactoryUsedAsMatcher(
   expectBindings: readonly string[] | undefined,
   framework: Framework | undefined,
   rootCallbackStart: number | undefined,
+  visit: ExecutableTraversal,
 ): boolean {
   if (
     !ts.isPropertyAccessExpression(call.expression) ||
@@ -171,7 +209,7 @@ function isReturnedPollFactoryUsedAsMatcher(
   if (!helperName) return false;
 
   const callSites: ts.CallExpression[] = [];
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -243,9 +281,10 @@ export function assertionCountGuards(
   sourceFile: ts.SourceFile,
   expectBindings?: readonly string[],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): ts.CallExpression[] {
   const guards: ts.CallExpression[] = [];
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -274,10 +313,11 @@ export function assertions(
   bindings: readonly NativeAssertionBinding[] = [],
   expectBindings?: readonly string[],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): Assertion[] {
   const found: Assertion[] = [];
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (
@@ -302,6 +342,7 @@ export function assertions(
     framework,
     bindings,
     rootCallbackStart,
+    visit,
   )) {
     const matcherName = nodeAssertionName(matcher, bindings);
     if (!matcherName) continue;
@@ -316,6 +357,7 @@ export function assertions(
         actual: matcher.arguments[0]!,
         matcherName,
         isNegated: false,
+        isSoft: false,
         isPolled: false,
         pollResultKnown: false,
         hasPromiseModifier: false,
@@ -334,7 +376,14 @@ export function assertions(
       expected,
       actual,
       matcherName,
-      isNegated: false,
+      isNegated: [
+        'notEqual',
+        'notStrictEqual',
+        'notDeepEqual',
+        'notDeepStrictEqual',
+        'doesNotMatch',
+      ].includes(matcherName),
+      isSoft: false,
       isPolled: false,
       pollResultKnown: false,
       hasPromiseModifier: false,
@@ -342,67 +391,6 @@ export function assertions(
   }
 
   return found;
-}
-
-export function hasOnlyZeroArgumentMatchers(
-  sourceFile: ts.SourceFile,
-  matcherNames: readonly string[],
-  actualMatches: (actual: ts.Expression) => boolean = () => true,
-  framework?: Framework,
-  bindings?: readonly NativeAssertionBinding[],
-  expectBindings?: readonly string[],
-  rootCallbackStart?: number,
-): boolean {
-  const direct = [
-    ...expectCalls(sourceFile, expectBindings, framework, rootCallbackStart),
-    ...nativeAssertionCalls(sourceFile, framework, bindings, rootCallbackStart),
-  ];
-  const found = assertions(
-    sourceFile,
-    framework,
-    bindings,
-    expectBindings,
-    rootCallbackStart,
-  );
-  return (
-    direct.length > 0 &&
-    direct.length === found.length &&
-    found.every(
-      (assertion) =>
-        !assertion.isNegated &&
-        matcherNames.includes(assertion.matcherName) &&
-        (['assert', 'ok'].includes(assertion.matcherName)
-          ? assertion.matcher.arguments.length === 1
-          : assertion.matcher.arguments.length === 0) &&
-        actualMatches(assertion.actual),
-    )
-  );
-}
-
-export function hasOnlyMatchers(
-  sourceFile: ts.SourceFile,
-  matcherNames: readonly string[],
-  framework?: Framework,
-  bindings?: readonly NativeAssertionBinding[],
-  expectBindings?: readonly string[],
-  rootCallbackStart?: number,
-): boolean {
-  const direct = [
-    ...expectCalls(sourceFile, expectBindings, framework, rootCallbackStart),
-    ...nativeAssertionCalls(sourceFile, framework, bindings, rootCallbackStart),
-  ];
-  const found = assertions(
-    sourceFile,
-    framework,
-    bindings,
-    expectBindings,
-    rootCallbackStart,
-  );
-  return (
-    direct.length > 0 &&
-    direct.length === found.length &&
-    found.every((assertion) => matcherNames.includes(assertion.matcherName))
-  );
 }
 
 export function hasRecognizedAssertionCall(
@@ -451,12 +439,13 @@ export function hasImportedAssertionLikeCall(
   framework: Framework,
   expectBindings?: readonly string[],
   rootCallbackStart?: number,
+  visit: ExecutableTraversal = visitExecutableNodes,
 ): boolean {
   const importedAssertionLikeBindings = assertionLikeImportBindings(
     root.getSourceFile(),
   );
   let found = false;
-  visitExecutableNodes(
+  visit(
     root,
     (node) => {
       if (
@@ -575,7 +564,7 @@ export function expectAssertionForMatcher(
 ): Assertion | undefined {
   if (!ts.isPropertyAccessExpression(matcher.expression)) return undefined;
 
-  let expression = matcher.expression.expression;
+  let expression = unwrapAssertionExpression(matcher.expression.expression);
   let isNegated = false;
   let hasPromiseModifier = false;
   while (ts.isPropertyAccessExpression(expression)) {
@@ -589,7 +578,7 @@ export function expectAssertionForMatcher(
     } else {
       return undefined;
     }
-    expression = expression.expression;
+    expression = unwrapAssertionExpression(expression.expression);
   }
 
   if (!ts.isCallExpression(expression)) return undefined;
@@ -602,10 +591,22 @@ export function expectAssertionForMatcher(
     actual: factory.actual,
     matcherName: matcher.expression.name.text,
     isNegated,
+    isSoft: factory.isSoft,
     isPolled: factory.isPolled,
     pollResultKnown: factory.pollResultKnown,
     hasPromiseModifier,
   };
+}
+
+function unwrapAssertionExpression(expression: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isTypeAssertionExpression(expression) ||
+    ts.isNonNullExpression(expression)
+  )
+    expression = expression.expression;
+  return expression;
 }
 
 function expectFactoryCall(
@@ -615,16 +616,18 @@ function expectFactoryCall(
 ): ExpectFactoryCall | undefined {
   const actual = call.arguments[0];
   if (isExpectReference(call.expression, expectBindings)) {
-    return { actual, isPolled: false, pollResultKnown: false };
+    return { actual, isSoft: false, isPolled: false, pollResultKnown: false };
   }
 
   if (framework !== 'vitest' && framework !== 'playwright') return undefined;
   let callee = call.expression;
   let isExpectFactory = false;
+  let isSoft = false;
   let isPolled = false;
   while (ts.isPropertyAccessExpression(callee)) {
     if (callee.name.text === 'soft' || callee.name.text === 'poll') {
       isExpectFactory = true;
+      if (callee.name.text === 'soft') isSoft = true;
       if (callee.name.text === 'poll') isPolled = true;
       callee = callee.expression;
     } else {
@@ -640,6 +643,7 @@ function expectFactoryCall(
     isPolled && actual ? pollingResultExpression(actual) : undefined;
   return {
     actual: pollResult?.expression ?? actual,
+    isSoft,
     isPolled,
     pollResultKnown: pollResult !== undefined,
   };
@@ -713,6 +717,13 @@ export function finding(
   message: string,
   remediation: string,
 ): Finding {
+  const context = testCase.analysisContext;
+  const identity = context?.identity;
+  const evidenceOffset = identity
+    ? ts.isSourceFile(node)
+      ? context.callbackStart
+      : node.getStart(node.getSourceFile())
+    : undefined;
   return {
     ruleId,
     classification,
@@ -722,5 +733,8 @@ export function finding(
     line: lineFor(testCase, node),
     message,
     remediation,
+    ...(identity && evidenceOffset !== undefined
+      ? { testId: identity.testId, evidenceOffset }
+      : {}),
   };
 }

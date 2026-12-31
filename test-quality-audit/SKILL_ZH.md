@@ -9,7 +9,8 @@ description: 当需要审查 JavaScript 或 TypeScript Unit、API、Playwright �
 
 ## 范围
 
-- 只对 [规则边界](./references/rule-boundary.md) 中已记录的源码模式使用确定性规则 ID。
+- 只对[规则边界](./references/rule-boundary-zh.md)中已记录的源码模式使用确定性规则 ID。
+- API010 仅报告 try 块中受支持且可达的 Playwright request fixture 或导入 axios 的已 await 请求，且 catch 为空或仅记录日志。排除被遮蔽、方法被改写的请求及覆盖控制流的 finally。
 - 只能把提供的源码与 CLI JSON/文本输出当作证据；不得声称测试已执行、import 已解析、行为被观察、覆盖率被统计或 mutation 被杀死。
 - 将可选的 advisory 策略视为纯源码审计的输入：它可展示禁用/活跃选择计数，但不能移除静态发现项、改变分类或退出码、创建 CI 门禁或作发布决定。不得执行测试、模型或 mutation 命令。
 - 将可选的 version `1` 基线只视为建议性的身份证据：历史发现项不代表已接受或已豁免，且不改变发现项、分类、分数、策略计数或退出码。
@@ -18,6 +19,12 @@ description: 当需要审查 JavaScript 或 TypeScript Unit、API、Playwright �
 - 未命中的测试为 `UNASSESSED`，不是 `STRONG`。
 - 将 `ata gate` 视为显式仅 FAKE 门禁：只有 `blockOn: ["FAKE"]` 有效；WEAK 永不阻断，且门禁不执行源码。
 - 英文输出读取 [SKILL.md](./SKILL.md) 与 `prompts/test-quality-audit.md`。
+
+## 版本化审计与报告输出
+
+- 默认 Review JSON 保持 schema version 1。要在 JSON 或 HTML 中携带测试归属，显式使用 `--format json|html --schema-version 2 --identity-root <dir>`。身份根目录必须包含所有选中的源码文件。
+- ID 标识静态注册位置。注册前的源码编辑和文件移动可能改变 ID。参数化注册仍是一个静态回调，不代表展开后的运行时实例。
+- Version 2 HTML 会嵌入经过转义的本地源码片段用于定位。将生成报告视为含有被审查源码。Version 2 JSON 不嵌入源码片段。
 
 ## 流程
 

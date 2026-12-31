@@ -59,24 +59,20 @@ export function extractNativeAssertionBindings(
         continue;
       }
 
-      addImportBindings(
-        bindings,
-        statement.importClause,
-        statement.moduleSpecifier.text,
-      );
+      addImportBindings(bindings, statement.importClause);
       continue;
     }
 
     if (!ts.isVariableStatement(statement)) continue;
 
     for (const declaration of statement.declarationList.declarations) {
-      const moduleName = staticRequireModule(declaration.initializer);
-      if (!moduleName || !nodeAssertModules.has(moduleName)) continue;
+      const required = requiredAssertModule(declaration.initializer);
+      if (!required) continue;
 
       if (ts.isIdentifier(declaration.name)) {
         addNamespaceBinding(bindings, declaration.name.text);
       } else if (ts.isObjectBindingPattern(declaration.name)) {
-        addRequiredNamedBindings(bindings, declaration.name, moduleName);
+        addRequiredNamedBindings(bindings, declaration.name);
       }
     }
   }
@@ -98,10 +94,25 @@ export function visibleNativeAssertionBindingsAt(
   );
 }
 
+function requiredAssertModule(
+  initializer: ts.Expression | undefined,
+): string | undefined {
+  if (!initializer) return undefined;
+  const direct = staticRequireModule(initializer);
+  if (direct && nodeAssertModules.has(direct)) return direct;
+  if (
+    ts.isPropertyAccessExpression(initializer) &&
+    initializer.name.text === 'strict'
+  ) {
+    const base = staticRequireModule(initializer.expression);
+    if (base && nodeAssertModules.has(base)) return base;
+  }
+  return undefined;
+}
+
 function addImportBindings(
   bindings: Map<string, NativeAssertionBinding>,
   importClause: ts.ImportClause | undefined,
-  moduleName: string,
 ): void {
   if (!importClause || importClause.isTypeOnly) return;
 
@@ -125,7 +136,6 @@ function addImportBindings(
         : element.name.text
       : element.name.text;
     if (importedName === 'default' || importedName === 'strict') {
-      if (importedName === 'strict' && moduleName !== 'node:assert') continue;
       addNamespaceBinding(bindings, element.name.text);
     } else {
       addMethodBinding(bindings, element.name.text, importedName);
@@ -136,7 +146,6 @@ function addImportBindings(
 function addRequiredNamedBindings(
   bindings: Map<string, NativeAssertionBinding>,
   pattern: ts.ObjectBindingPattern,
-  moduleName: string,
 ): void {
   for (const element of pattern.elements) {
     if (
@@ -153,7 +162,7 @@ function addRequiredNamedBindings(
         ? element.propertyName.text
         : undefined
       : element.name.text;
-    if (importedName === 'strict' && moduleName === 'node:assert') {
+    if (importedName === 'strict') {
       addNamespaceBinding(bindings, element.name.text);
     } else if (importedName) {
       addMethodBinding(bindings, element.name.text, importedName);
@@ -194,9 +203,20 @@ export function nodeAssertionName(
   }
 
   if (!ts.isPropertyAccessExpression(call.expression)) return undefined;
-  if (!ts.isIdentifier(call.expression.expression)) return undefined;
 
-  const namespaceName = call.expression.expression.text;
+  let receiver: ts.Expression = call.expression.expression;
+  const methodName = call.expression.name.text;
+  let viaStrict = false;
+  if (
+    ts.isPropertyAccessExpression(receiver) &&
+    receiver.name.text === 'strict'
+  ) {
+    viaStrict = true;
+    receiver = receiver.expression;
+  }
+  if (!ts.isIdentifier(receiver)) return undefined;
+
+  const namespaceName = receiver.text;
   if (isShadowedAtNode(call, namespaceName)) return undefined;
   const isBoundNamespace = bindings.some(
     (binding) =>
@@ -204,9 +224,8 @@ export function nodeAssertionName(
   );
   if (!isBoundNamespace) return undefined;
 
-  return nodeAssertionMethods.has(call.expression.name.text)
-    ? call.expression.name.text
-    : undefined;
+  if (!viaStrict && methodName === 'strict') return 'assert';
+  return nodeAssertionMethods.has(methodName) ? methodName : undefined;
 }
 
 function hasNamespaceAssertionMethodReplacement(
@@ -255,6 +274,31 @@ function hasNamespaceAssertionMethodReplacement(
   return found;
 }
 
+function isStrictNamespaceAccess(
+  expression: ts.Expression,
+  localName: string,
+): boolean {
+  const unwrapped = ts.isParenthesizedExpression(expression)
+    ? expression.expression
+    : expression;
+  if (
+    ts.isPropertyAccessExpression(unwrapped) &&
+    unwrapped.name.text === 'strict' &&
+    ts.isIdentifier(unwrapped.expression) &&
+    unwrapped.expression.text === localName
+  ) {
+    return true;
+  }
+  return (
+    ts.isElementAccessExpression(unwrapped) &&
+    ts.isIdentifier(unwrapped.expression) &&
+    unwrapped.expression.text === localName &&
+    !!unwrapped.argumentExpression &&
+    ts.isStringLiteralLike(unwrapped.argumentExpression) &&
+    unwrapped.argumentExpression.text === 'strict'
+  );
+}
+
 function isNamespaceAssertionMethod(
   target: ts.Expression,
   localName: string,
@@ -262,24 +306,40 @@ function isNamespaceAssertionMethod(
   const unwrapped = ts.isParenthesizedExpression(target)
     ? target.expression
     : target;
-  if (
-    ts.isPropertyAccessExpression(unwrapped) &&
-    ts.isIdentifier(unwrapped.expression) &&
-    unwrapped.expression.text === localName
-  ) {
-    return nodeAssertionMethods.has(unwrapped.name.text);
+  if (ts.isPropertyAccessExpression(unwrapped)) {
+    if (
+      ts.isIdentifier(unwrapped.expression) &&
+      unwrapped.expression.text === localName
+    ) {
+      return (
+        unwrapped.name.text === 'strict' ||
+        nodeAssertionMethods.has(unwrapped.name.text)
+      );
+    }
+    if (isStrictNamespaceAccess(unwrapped.expression, localName)) {
+      return nodeAssertionMethods.has(unwrapped.name.text);
+    }
   }
-  if (
-    ts.isElementAccessExpression(unwrapped) &&
-    ts.isIdentifier(unwrapped.expression) &&
-    unwrapped.expression.text === localName
-  ) {
+  if (ts.isElementAccessExpression(unwrapped)) {
     const property = unwrapped.argumentExpression;
-    return (
-      !property ||
-      !ts.isStringLiteralLike(property) ||
-      nodeAssertionMethods.has(property.text)
-    );
+    if (
+      ts.isIdentifier(unwrapped.expression) &&
+      unwrapped.expression.text === localName
+    ) {
+      return (
+        !property ||
+        !ts.isStringLiteralLike(property) ||
+        property.text === 'strict' ||
+        nodeAssertionMethods.has(property.text)
+      );
+    }
+    if (isStrictNamespaceAccess(unwrapped.expression, localName)) {
+      return (
+        !property ||
+        !ts.isStringLiteralLike(property) ||
+        nodeAssertionMethods.has(property.text)
+      );
+    }
   }
   return false;
 }

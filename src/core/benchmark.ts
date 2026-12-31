@@ -1,14 +1,17 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
-import { auditPath } from './audit.js';
+import { auditBenchmarkFixture } from './audit.js';
 import type { Classification } from './types.js';
-import { supportedRuleIds } from '../rules/catalog.js';
+import { getRuleDefinition, supportedRuleIds } from '../rules/catalog.js';
+import { identityPath } from './test-identity.js';
 
 export type BenchmarkType = 'unit' | 'api' | 'e2e';
 
 export interface BenchmarkFindingIdentity {
   readonly ruleId: string;
   readonly classification: Classification;
+  readonly testId?: string;
+  readonly evidenceOffset?: number;
 }
 
 export interface BenchmarkCase {
@@ -20,7 +23,7 @@ export interface BenchmarkCase {
 }
 
 export interface BenchmarkManifest {
-  readonly version: '1';
+  readonly version: '1' | '2';
   readonly cases: readonly BenchmarkCase[];
 }
 
@@ -36,7 +39,7 @@ export interface BenchmarkCaseResult {
 }
 
 export interface BenchmarkRun {
-  readonly version: '1';
+  readonly version: '1' | '2';
   readonly status: 'passed' | 'failed';
   readonly manifestPath: string;
   readonly counts: {
@@ -55,13 +58,6 @@ export class BenchmarkError extends Error {
 }
 
 const benchmarkTypes = new Set<BenchmarkType>(['unit', 'api', 'e2e']);
-const classifications = new Set<Classification>([
-  'INVALID',
-  'FAKE',
-  'WEAK',
-  'STRONG',
-  'UNASSESSED',
-]);
 const supportedRuleIdSet = new Set(supportedRuleIds());
 
 export function parseBenchmarkManifest(value: unknown): BenchmarkManifest {
@@ -70,9 +66,12 @@ export function parseBenchmarkManifest(value: unknown): BenchmarkManifest {
       'Benchmark manifest must contain only version and cases fields.',
     );
   }
-  if (value.version !== '1' || !Array.isArray(value.cases)) {
+  if (
+    (value.version !== '1' && value.version !== '2') ||
+    !Array.isArray(value.cases)
+  ) {
     throw new BenchmarkError(
-      'Benchmark manifest must use version "1" and an array of cases.',
+      'Benchmark manifest must use version "1" or "2" and an array of cases.',
     );
   }
   if (value.cases.length === 0) {
@@ -83,7 +82,11 @@ export function parseBenchmarkManifest(value: unknown): BenchmarkManifest {
 
   const seenCaseIds = new Set<string>();
   const cases = value.cases.map((candidate, index) => {
-    const parsed = parseBenchmarkCase(candidate, index);
+    const parsed = parseBenchmarkCase(
+      candidate,
+      index,
+      value.version as '1' | '2',
+    );
     if (seenCaseIds.has(parsed.id)) {
       throw new BenchmarkError('Benchmark case ID is duplicated: ' + parsed.id);
     }
@@ -91,7 +94,7 @@ export function parseBenchmarkManifest(value: unknown): BenchmarkManifest {
     return parsed;
   });
 
-  return { version: '1', cases };
+  return { version: value.version, cases };
 }
 
 export async function loadBenchmarkManifest(
@@ -125,7 +128,19 @@ export async function loadBenchmarkManifest(
     }
     try {
       if (!(await stat(sourcePath)).isFile()) throw new Error();
-    } catch {
+      if (
+        manifest.version === '2' &&
+        !identityPath(
+          await realpath(manifestDirectory),
+          await realpath(sourcePath),
+        )
+      ) {
+        throw new BenchmarkError(
+          'Benchmark source is outside the identity root.',
+        );
+      }
+    } catch (error) {
+      if (error instanceof BenchmarkError) throw error;
       throw new BenchmarkError(
         'Benchmark source path does not exist: ' + benchmarkCase.sourcePath,
       );
@@ -146,7 +161,11 @@ export async function runBenchmark(
     const sourcePath = resolve(manifestDirectory, benchmarkCase.sourcePath);
     let result;
     try {
-      result = await auditPath(sourcePath, { type: benchmarkCase.type });
+      result = await auditBenchmarkFixture(
+        sourcePath,
+        benchmarkCase.type,
+        manifest.version === '2' ? manifestDirectory : undefined,
+      );
     } catch (error) {
       if (error instanceof Error) {
         throw new BenchmarkError(
@@ -163,10 +182,15 @@ export async function runBenchmark(
 
     const expectedFindings = sortIdentities(benchmarkCase.expectedFindings);
     const actualFindings = sortIdentities(
-      result.findings.map(({ ruleId, classification }) => ({
-        ruleId,
-        classification,
-      })),
+      result.findings.map(
+        ({ ruleId, classification, testId, evidenceOffset }) => ({
+          ruleId,
+          classification,
+          ...(manifest.version === '2' && ruleId !== 'PARSER001'
+            ? { testId, evidenceOffset }
+            : {}),
+        }),
+      ),
     );
     const { missingFindings, unexpectedFindings } = compareIdentities(
       expectedFindings,
@@ -197,7 +221,7 @@ export async function runBenchmark(
   ).length;
   const failed = cases.length - passed;
   return {
-    version: '1',
+    version: manifest.version,
     status: failed === 0 ? 'passed' : 'failed',
     manifestPath: absoluteManifestPath,
     counts: { total: cases.length, passed, failed },
@@ -241,7 +265,11 @@ export function renderBenchmarkText(run: BenchmarkRun): string {
   return lines.join('\n') + '\n';
 }
 
-function parseBenchmarkCase(value: unknown, index: number): BenchmarkCase {
+function parseBenchmarkCase(
+  value: unknown,
+  index: number,
+  version: '1' | '2',
+): BenchmarkCase {
   if (
     !isRecord(value) ||
     !hasExactKeys(value, [
@@ -275,14 +303,19 @@ function parseBenchmarkCase(value: unknown, index: number): BenchmarkCase {
     parseFindingIdentity(
       finding,
       'case ' + value.id + ' expectation ' + (findingIndex + 1),
+      version,
     ),
   );
   const expectedRuleIds = expectedFindings.map((finding) => finding.ruleId);
-  if (new Set(expectedRuleIds).size !== expectedRuleIds.length) {
+  if (
+    version === '1' &&
+    new Set(expectedRuleIds).size !== expectedRuleIds.length
+  ) {
     throw new BenchmarkError(
       'Benchmark case ' + value.id + ' contains duplicate expected rule IDs.',
     );
   }
+  if (version === '2') validateOwnedExpectations(expectedFindings, value.id);
 
   if (
     !value.nonTriggers.every((ruleId): ruleId is string =>
@@ -335,22 +368,93 @@ function parseBenchmarkCase(value: unknown, index: number): BenchmarkCase {
 function parseFindingIdentity(
   value: unknown,
   label: string,
+  version: '1' | '2',
 ): BenchmarkFindingIdentity {
   if (
     !isRecord(value) ||
-    !hasExactKeys(value, ['ruleId', 'classification']) ||
     !isNonEmptyString(value.ruleId) ||
-    !supportedRuleIdSet.has(value.ruleId) ||
-    !classifications.has(value.classification as Classification)
+    !getRuleDefinition(value.ruleId)?.outcomes.some(
+      (outcome) => outcome.classification === value.classification,
+    )
   ) {
     throw new BenchmarkError(
       'Benchmark ' + label + ' has an unknown rule ID or classification.',
     );
   }
+  const owned = version === '2' && value.ruleId !== 'PARSER001';
+  const keys = owned
+    ? [
+        'ruleId',
+        'classification',
+        'testId',
+        ...('evidenceOffset' in value ? ['evidenceOffset'] : []),
+      ]
+    : ['ruleId', 'classification'];
+  if (
+    !hasExactKeys(value, keys) ||
+    (owned &&
+      (typeof value.testId !== 'string' ||
+        !/^[a-f0-9]{64}$/u.test(value.testId) ||
+        ('evidenceOffset' in value &&
+          (typeof value.evidenceOffset !== 'number' ||
+            !Number.isSafeInteger(value.evidenceOffset) ||
+            value.evidenceOffset < 0))))
+  ) {
+    throw new BenchmarkError(
+      'Benchmark ' + label + ' has an invalid owner or evidence offset.',
+    );
+  }
   return {
     ruleId: value.ruleId,
     classification: value.classification as Classification,
+    ...(owned
+      ? {
+          testId: value.testId as string,
+          ...(value.evidenceOffset !== undefined
+            ? { evidenceOffset: value.evidenceOffset as number }
+            : {}),
+        }
+      : {}),
   };
+}
+
+function validateOwnedExpectations(
+  findings: readonly BenchmarkFindingIdentity[],
+  caseId: string,
+): void {
+  const seen = new Set<string>();
+  const byOwner = new Map<string, BenchmarkFindingIdentity[]>();
+  for (const finding of findings) {
+    const key = JSON.stringify([
+      finding.ruleId,
+      finding.classification,
+      finding.testId,
+      finding.evidenceOffset,
+    ]);
+    if (seen.has(key)) {
+      throw new BenchmarkError(
+        'Benchmark case ' + caseId + ' has a duplicate finding expectation.',
+      );
+    }
+    seen.add(key);
+    if (!finding.testId) continue;
+    const owner = finding.ruleId + ':' + finding.testId;
+    const group = byOwner.get(owner) ?? [];
+    group.push(finding);
+    byOwner.set(owner, group);
+  }
+  for (const group of byOwner.values()) {
+    if (
+      group.length > 1 &&
+      group.some((finding) => finding.evidenceOffset === undefined)
+    ) {
+      throw new BenchmarkError(
+        'Benchmark case ' +
+          caseId +
+          ' requires evidence offsets for repeated owner findings.',
+      );
+    }
+  }
 }
 
 function compareIdentities(
@@ -363,9 +467,15 @@ function compareIdentities(
   const remainingExpected = [...expected];
   const unexpectedFindings: BenchmarkFindingIdentity[] = [];
   for (const finding of actual) {
-    const index = remainingExpected.findIndex((candidate) =>
-      sameIdentity(candidate, finding),
+    let index = remainingExpected.findIndex(
+      (candidate) =>
+        candidate.evidenceOffset !== undefined &&
+        sameIdentity(candidate, finding),
     );
+    if (index === -1)
+      index = remainingExpected.findIndex((candidate) =>
+        sameIdentity(candidate, finding),
+      );
     if (index === -1) unexpectedFindings.push(finding);
     else remainingExpected.splice(index, 1);
   }
@@ -390,7 +500,11 @@ function sameIdentity(
   right: BenchmarkFindingIdentity,
 ): boolean {
   return (
-    left.ruleId === right.ruleId && left.classification === right.classification
+    left.ruleId === right.ruleId &&
+    left.classification === right.classification &&
+    left.testId === right.testId &&
+    (left.evidenceOffset === undefined ||
+      left.evidenceOffset === right.evidenceOffset)
   );
 }
 
@@ -398,7 +512,16 @@ function formatIdentities(
   findings: readonly BenchmarkFindingIdentity[],
 ): string {
   return findings
-    .map((finding) => finding.ruleId + '/' + finding.classification)
+    .map(
+      (finding) =>
+        finding.ruleId +
+        '/' +
+        finding.classification +
+        (finding.testId ? '/' + finding.testId : '') +
+        (finding.evidenceOffset !== undefined
+          ? '@' + finding.evidenceOffset
+          : ''),
+    )
     .join(', ');
 }
 

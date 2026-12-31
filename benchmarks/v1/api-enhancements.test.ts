@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test } from '@playwright/test';
 
 test('response object only', async () => {
   expect(response).toBeDefined();
@@ -28,7 +28,7 @@ test('empty response only', async () => {
   expect(response.body).toEqual({});
 });
 
-test('swallowed request error', async () => {
+test('swallowed request error', async ({ request }) => {
   try {
     await request.get('/items');
   } catch (error) {
@@ -45,7 +45,7 @@ test('transformed request is not a direct echo', async () => {
   expect(response.body).toEqual(requestPayload.map(normalize));
 });
 
-test('rethrows request error', async () => {
+test('rethrows request error', async ({ request }) => {
   try {
     await request.get('/items');
   } catch (error) {

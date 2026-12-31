@@ -18,14 +18,22 @@ export function testCallbackFor(
   sourceFile: ts.SourceFile,
 ): TestCallback | undefined {
   for (const argument of call.arguments.slice(1)) {
-    const expression = unwrapExpression(argument);
-    if (isTestCallback(expression)) return expression;
-    if (!ts.isIdentifier(expression)) continue;
-
-    const callback = resolveLocalCallback(expression.text, call, sourceFile);
+    const callback = testCallbackArgumentFor(argument, call, sourceFile);
     if (callback) return callback;
   }
   return undefined;
+}
+
+export function testCallbackArgumentFor(
+  argument: ts.Expression,
+  call: ts.CallExpression,
+  sourceFile: ts.SourceFile,
+): TestCallback | undefined {
+  const expression = unwrapExpression(argument);
+  if (isTestCallback(expression)) return expression;
+  return ts.isIdentifier(expression)
+    ? resolveLocalCallback(expression.text, call, sourceFile)
+    : undefined;
 }
 
 export function resolveLocalCallback(
@@ -36,7 +44,12 @@ export function resolveLocalCallback(
   let current: ts.Node | undefined = useSite;
 
   while (current) {
-    if (ts.isBlock(current) || ts.isSourceFile(current)) {
+    if (
+      ts.isBlock(current) ||
+      ts.isSourceFile(current) ||
+      ts.isModuleBlock(current) ||
+      ts.isCaseBlock(current)
+    ) {
       const resolution = callbackInScope(current, name);
       if (resolution.hasBinding) {
         return resolution.callback &&
@@ -44,6 +57,10 @@ export function resolveLocalCallback(
           ? resolution.callback
           : undefined;
       }
+    }
+
+    if (ts.isClassExpression(current) && current.name?.text === name) {
+      return undefined;
     }
 
     if (
@@ -107,10 +124,12 @@ function loopInitializerBindsName(
 }
 
 function callbackInScope(
-  scope: ts.Block | ts.SourceFile,
+  scope: ts.Block | ts.SourceFile | ts.ModuleBlock | ts.CaseBlock,
   name: string,
 ): { readonly hasBinding: boolean; readonly callback?: TestCallback } {
-  const declarations = scope.statements;
+  const declarations = ts.isCaseBlock(scope)
+    ? scope.clauses.flatMap((clause) => [...clause.statements])
+    : scope.statements;
   const callbacks: TestCallback[] = [];
   let hasBinding = false;
 

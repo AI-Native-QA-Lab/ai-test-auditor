@@ -141,6 +141,15 @@ describe('GitHub reference workflow envelope projection', () => {
       });
     },
   );
+
+  it('rejects an unknown review schema instead of projecting it as v1', async () => {
+    const auditPath = await writeAudit({ ...audit, schemaVersion: '3' });
+    await expect(
+      run('node', [projectionScript, auditPath]),
+    ).rejects.toMatchObject({
+      stdout: '',
+    });
+  });
 });
 
 describe('GitHub reference workflow', () => {

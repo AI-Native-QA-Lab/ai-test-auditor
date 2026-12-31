@@ -29,6 +29,7 @@ npm run lint
 npm run typecheck
 npm run format:check
 npm run build
+npm run benchmark
 node dist/cli.js review benchmarks --format json
 git diff --check
 ```

@@ -835,6 +835,31 @@ describe('extractTests', () => {
     expect(findings.map((finding) => finding.ruleId)).not.toContain('UT002');
   });
 
+  it.each([
+    [
+      'bracket strict property replacement',
+      "const { test } = require('node:test');\nconst assert = require('node:assert');\nassert['strict'] = { equal: () => true };\n\ntest('uses a replaced strict namespace', () => {\n  assert.strict.equal(3, 3);\n});\n",
+    ],
+    [
+      'bracket nested strict method replacement',
+      "const { test } = require('node:test');\nconst assert = require('node:assert');\nassert.strict['equal'] = () => true;\n\ntest('uses a replaced nested strict method', () => {\n  assert.strict.equal(3, 3);\n});\n",
+    ],
+  ])(
+    'does not trust a CommonJS assertion namespace after %s',
+    async (_label, source) => {
+      const filePath = await createFixture(
+        'mutated-bracket-strict-native.test.js',
+        source,
+      );
+
+      const [testCase] = extractTests(filePath);
+      const findings = evaluateRules(testCase!);
+
+      expect(findings.map((finding) => finding.ruleId)).toContain('UT001');
+      expect(findings.map((finding) => finding.ruleId)).not.toContain('UT002');
+    },
+  );
+
   it('does not treat a file-scope custom assert object as Node native assert', async () => {
     const filePath = await createFixture(
       'file-scope-assert.test.ts',
@@ -921,5 +946,29 @@ describe('extractTests', () => {
     );
 
     expect(extractTestsWithDiagnostics(filePath).diagnostics).toHaveLength(1);
+  });
+
+  it('extracts tests inside Playwright test.describe.serial, parallel, and fixme suites', async () => {
+    const filePath = await createFixture(
+      'playwright-suites.spec.ts',
+      [
+        "import { test } from '@playwright/test';",
+        "test.describe.serial('checkout', () => {",
+        "  test('step 1', async ({ page }) => { await page.goto('/cart'); });",
+        '});',
+        "test.describe.parallel('catalog', () => {",
+        "  test('browse', async ({ page }) => { await page.goto('/items'); });",
+        '});',
+        "test.describe.fixme('legacy', () => {",
+        "  test('old flow', async ({ page }) => { await page.goto('/old'); });",
+        '});',
+      ].join('\n'),
+    );
+
+    expect(extractTests(filePath)).toMatchObject([
+      { name: 'checkout > step 1', framework: 'playwright' },
+      { name: 'catalog > browse', framework: 'playwright' },
+      { name: 'legacy > old flow', framework: 'playwright' },
+    ]);
   });
 });

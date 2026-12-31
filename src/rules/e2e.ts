@@ -1,35 +1,31 @@
 import * as ts from 'typescript';
-import { visitExecutableNodes } from './ast-traversal.js';
+import type { ExecutableTraversal } from './ast-traversal.js';
+import type { TestAnalysis } from './test-analysis.js';
+import { catchesAssertion, isConsoleLoggingStatement } from './source-flow.js';
 import { isShadowedBeforeScope } from '../core/scope-analysis.js';
 import type { Finding, TestCase } from '../core/types.js';
 import {
-  assertions,
   finding,
   hasImportedAssertionLikeCall,
   hasRecognizedMatcherAssertion,
-  hasOnlyZeroArgumentMatchers,
   expectAssertionForMatcher,
-  sourceFileFor,
 } from './utils.js';
 
-export function evaluateE2eRules(testCase: TestCase): Finding[] {
+export function evaluateE2eRules(
+  testCase: TestCase,
+  analysis: TestAnalysis,
+): Finding[] {
   if (testCase.type !== 'e2e') return [];
 
-  const sourceFile = sourceFileFor(testCase);
+  const { sourceFile, visit } = analysis;
   const findings: Finding[] = [];
   const expectBindings = testCase.expectBindings;
   const rootCallbackStart = testCase.analysisContext?.callbackStart;
-  const testAssertions = assertions(
-    sourceFile,
-    testCase.framework,
-    testCase.nativeAssertionBindings,
-    expectBindings,
-    rootCallbackStart,
-  );
+  const testAssertions = analysis.assertions;
 
   if (testAssertions.length === 0) {
     const possibleAssertion =
-      visitExecutableNodes(sourceFile, () => {}, {
+      visit(sourceFile, () => {}, {
         expectBindings,
         framework: testCase.framework,
         rootCallbackStart,
@@ -45,6 +41,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
         testCase.framework,
         expectBindings,
         rootCallbackStart,
+        visit,
       );
     findings.push(
       finding(
@@ -65,6 +62,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
   }
 
   if (
+    analysis.hasCompleteAssertions() &&
     testAssertions.length > 0 &&
     testAssertions.every((assertion) => assertion.matcherName === 'toHaveURL')
   ) {
@@ -82,17 +80,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     );
   }
 
-  if (
-    hasOnlyZeroArgumentMatchers(
-      sourceFile,
-      ['toBeVisible'],
-      undefined,
-      testCase.framework,
-      testCase.nativeAssertionBindings,
-      expectBindings,
-      rootCallbackStart,
-    )
-  ) {
+  if (analysis.hasOnlyZeroArgumentMatchers(['toBeVisible'])) {
     findings.push(
       finding(
         testCase,
@@ -107,7 +95,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     );
   }
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (isUnstableSelectorCall(node)) {
@@ -131,20 +119,24 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
         const onlyLogs =
           statements.length === 0 ||
           statements.every(isConsoleLoggingStatement);
-        if (
-          !onlyLogs ||
-          !ts.isTryStatement(tryStatement) ||
-          !containsPlaywrightCall(
-            tryStatement.tryBlock,
-            expectBindings,
-            testCase.framework,
-          )
-        ) {
+        if (!onlyLogs || !ts.isTryStatement(tryStatement)) {
           return;
         }
 
-        const swallowsAssertion = testAssertions.some((assertion) =>
-          isDescendantOf(assertion.matcher, tryStatement.tryBlock),
+        const swallowsAssertion = testAssertions.some(
+          (assertion) =>
+            !assertion.isSoft &&
+            catchesAssertion(
+              assertion.matcher,
+              node,
+              assertion.hasPromiseModifier ||
+                assertion.isPolled ||
+                isPlaywrightMatcher(
+                  assertion.matcher,
+                  expectBindings,
+                  testCase.framework,
+                ),
+            ),
         );
         if (swallowsAssertion) {
           findings.push(
@@ -159,7 +151,14 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
               'Assert the expected failure in the catch block or rethrow the assertion error so an unexpected matcher failure can fail the test.',
             ),
           );
-        } else {
+        } else if (
+          containsPlaywrightCall(
+            tryStatement.tryBlock,
+            expectBindings,
+            testCase.framework,
+            visit,
+          )
+        ) {
           findings.push(
             finding(
               testCase,
@@ -175,42 +174,49 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
         }
       }
 
-      if (
-        ts.isCallExpression(node) &&
-        isPlaywrightMatcher(node, expectBindings)
-      ) {
-        if (hasConditionalAncestor(node, rootCallbackStart)) {
-          findings.push(
-            finding(
-              testCase,
-              node,
-              'E2E007',
-              'WEAK',
-              'WARNING',
-              'HIGH',
-              'E2E007 places a Playwright assertion inside a conditional path. Static analysis cannot determine whether every journey path is covered.',
-              'Make the expected assertion unconditional or explicitly test each branch. Static analysis cannot judge whether the condition is intentional.',
-            ),
-          );
-        }
+      if (ts.isCallExpression(node)) {
+        const assertion = expectAssertionForMatcher(
+          node,
+          expectBindings,
+          testCase.framework,
+        );
+        if (assertion) {
+          if (hasConditionalAncestor(node, rootCallbackStart)) {
+            findings.push(
+              finding(
+                testCase,
+                node,
+                'E2E007',
+                'WEAK',
+                'WARNING',
+                'HIGH',
+                'E2E007 places a Playwright assertion inside a conditional path. Static analysis cannot determine whether every journey path is covered.',
+                'Make the expected assertion unconditional or explicitly test each branch. Static analysis cannot judge whether the condition is intentional.',
+              ),
+            );
+          }
 
-        if (isDirectUnawaitedExpression(node)) {
-          findings.push(
-            finding(
-              testCase,
-              node,
-              'E2E008',
-              'FAKE',
-              'CRITICAL',
-              'HIGH',
-              'E2E008 calls a Playwright matcher as a direct expression without awaiting it. Static analysis cannot determine whether the promise is awaited elsewhere.',
-              'Await the matcher directly so a failed Playwright assertion rejects the test. Static analysis does not inspect runtime promise handling.',
-            ),
-          );
+          const isAsyncMatcher =
+            isPlaywrightMatcher(node, expectBindings, testCase.framework) ||
+            assertion.hasPromiseModifier;
+          if (isAsyncMatcher && isDirectUnawaitedExpression(node)) {
+            findings.push(
+              finding(
+                testCase,
+                node,
+                'E2E008',
+                'FAKE',
+                'CRITICAL',
+                'HIGH',
+                'E2E008 calls a Playwright matcher as a direct expression without awaiting it. Static analysis cannot determine whether the promise is awaited elsewhere.',
+                'Await the matcher directly so a failed Playwright assertion rejects the test. Static analysis does not inspect runtime promise handling.',
+              ),
+            );
+          }
         }
       }
 
-      if (isUnawaitedPageAction(node, testCase)) {
+      if (isUnawaitedPageAction(node, testCase, visit)) {
         findings.push(
           finding(
             testCase,
@@ -232,7 +238,11 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     },
   );
 
-  if (testAssertions.length > 0 && testAssertions.every(isEmptyUiAssertion)) {
+  if (
+    analysis.hasCompleteAssertions() &&
+    testAssertions.length > 0 &&
+    testAssertions.every(isEmptyUiAssertion)
+  ) {
     findings.push(
       finding(
         testCase,
@@ -247,7 +257,7 @@ export function evaluateE2eRules(testCase: TestCase): Finding[] {
     );
   }
 
-  visitExecutableNodes(
+  visit(
     sourceFile,
     (node) => {
       if (!isNumericPageWait(node)) return;
@@ -470,6 +480,11 @@ function bindingNameContains(binding: ts.BindingName, name: string): boolean {
 
 function isUnstableSelector(selector: string): boolean {
   const value = selector.trim();
+  if (/^(?:text|role|data-testid|data-test-id|data-test)=/i.test(value)) {
+    return false;
+  }
+  if (/^internal:/i.test(value)) return false;
+
   const engine = /^(css|xpath)=/i.exec(value)?.[1]?.toLowerCase();
   const selectorBody = engine ? value.slice(engine.length + 1).trim() : value;
   if (engine === 'xpath') return true;
@@ -558,6 +573,7 @@ function isDirectUnawaitedExpression(node: ts.Node): boolean {
 function isUnawaitedPageAction(
   node: ts.Node,
   testCase: TestCase,
+  visit: ExecutableTraversal,
 ): node is ts.CallExpression {
   if (
     !ts.isCallExpression(node) ||
@@ -565,18 +581,21 @@ function isUnawaitedPageAction(
     !PAGE_ACTION_METHODS.includes(
       node.expression.name.text as (typeof PAGE_ACTION_METHODS)[number],
     ) ||
-    !isPageRooted(node.expression.expression)
+    (!isPageRooted(node.expression.expression) &&
+      !isPageOrLocatorExpression(node.expression.expression))
   ) {
     return false;
   }
   return (
-    isDirectUnawaitedExpression(node) || isAssignedAndUnused(node, testCase)
+    isDirectUnawaitedExpression(node) ||
+    isAssignedAndUnused(node, testCase, visit)
   );
 }
 
 function isAssignedAndUnused(
   action: ts.CallExpression,
   testCase: TestCase,
+  visit: ExecutableTraversal,
 ): boolean {
   let current: ts.Expression = action;
   while (ts.isParenthesizedExpression(current.parent)) {
@@ -597,7 +616,7 @@ function isAssignedAndUnused(
   const declarationName = declaration.name;
   const localName = declarationName.text;
   let referenced = false;
-  visitExecutableNodes(
+  visit(
     action.getSourceFile(),
     (node) => {
       if (referenced) return;
@@ -691,11 +710,12 @@ function isPageRooted(expression: ts.Expression): boolean {
 
 function containsPlaywrightCall(
   block: ts.Block,
-  expectBindings?: readonly string[],
-  framework: TestCase['framework'] = 'unknown',
+  expectBindings: readonly string[] | undefined,
+  framework: TestCase['framework'],
+  visit: ExecutableTraversal,
 ): boolean {
   let found = false;
-  visitExecutableNodes(
+  visit(
     block,
     (node) => {
       if (
@@ -712,34 +732,8 @@ function containsPlaywrightCall(
   return found;
 }
 
-function isConsoleLoggingStatement(statement: ts.Statement): boolean {
-  if (
-    !ts.isExpressionStatement(statement) ||
-    !ts.isCallExpression(statement.expression) ||
-    !ts.isPropertyAccessExpression(statement.expression.expression) ||
-    !ts.isIdentifier(statement.expression.expression.expression)
-  ) {
-    return false;
-  }
-  return (
-    statement.expression.expression.expression.text === 'console' &&
-    ['debug', 'error', 'info', 'log', 'warn'].includes(
-      statement.expression.expression.name.text,
-    )
-  );
-}
-
-function isDescendantOf(node: ts.Node, ancestor: ts.Node): boolean {
-  let current: ts.Node | undefined = node;
-  while (current) {
-    if (current === ancestor) return true;
-    current = current.parent;
-  }
-  return false;
-}
-
 function isEmptyUiAssertion(
-  assertion: ReturnType<typeof assertions>[number],
+  assertion: TestAnalysis['assertions'][number],
 ): boolean {
   if (assertion.isNegated) return false;
 

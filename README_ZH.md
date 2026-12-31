@@ -19,6 +19,8 @@ AI Test Auditor 是本地优先的纯源码审计工具，使用范围明确的�
 - 支持变更文件审查、可选 mutation evidence、建议性策略、基线比较、决策投影、HTML 报告和显式 opt-in 策略门禁。
 - 不运行测试、不调用 LLM、不计算覆盖率，也不推断生产代码与测试的对应关系。未命中的测试是 `UNASSESSED`，不是 `STRONG`。
 
+共享审计汇总模块为 Review 和 Decision 校验统一计算测试分类、计数与评分。
+
 `FAKE` 是确定性的源码证据；`WEAK` 是上下文提示。FTR 和 Trust Score 用于安排复核优先级，不衡量运行时质量。
 
 ## 快速开始
@@ -31,7 +33,7 @@ npm run build
 node dist/cli.js review ./tests --format json
 ```
 
-JSON 报告会列出提取到的测试和发现项。退出码 `1` 表示至少输出一个 `FAKE`。安装后的 CLI 也提供 `ata review <path>` 命令。
+JSON 报告会列出提取到的测试和发现项；opt-in schema version 2 还包含[提取范围](./docs/zh/architecture.md#extraction-scope)与测试归属。退出码 `1` 表示至少输出一个 `FAKE`。安装后的 CLI 也提供 `ata review <path>` 命令。
 
 ## 常用工作流
 
@@ -47,6 +49,9 @@ node dist/cli.js review ./tests --baseline ./finding-baseline.json
 # 生成本地 HTML 报告。
 node dist/cli.js review ./tests --format html --locale zh-CN --output audit-zh.html
 
+# 显式启用 v2 测试归属，HTML 报告会包含本地源码片段。
+node dist/cli.js review ./tests --format html --schema-version 2 --identity-root . --output audit-owned.html
+
 # 生成建议性决策，或运行显式启用的 FAKE-only 门禁。
 node dist/cli.js decision ./decision-envelope.json
 node dist/cli.js gate ./gate-policy.json ./audit-envelope.json
@@ -55,7 +60,7 @@ node dist/cli.js gate ./gate-policy.json ./audit-envelope.json
 npm run benchmark
 ```
 
-`--policy` 是 advisory 策略，只供参考，不改变发现项或分类；它不是默认 CI 门禁。无效策略输入返回 `2`。审计配置细节见[需求文档](./docs/zh/requirements.md)。`--locale` 会本地化文本和 HTML；JSON 保持稳定 schema，消息仍为英文。
+`--policy` 是 advisory 策略，只供参考，不改变发现项或分类；它不是默认 CI 门禁。无效策略输入返回 `2`。审计配置细节见[需求文档](./docs/zh/requirements.md)。`--locale` 会本地化文本和 HTML；默认 JSON 保持 version 1 的原有字段结构。显式 schema version 2 会增加确定性测试归属和提取范围元数据，且 v2 HTML 会包含经过转义的本地源码片段。
 
 v1.2 规则目录包含 10 条 Unit、10 条 API 和 10 条 E2E 规则。`ata benchmark` 检查源码 fixture 一致性，不衡量代码覆盖率或运行时质量。
 
@@ -73,16 +78,19 @@ v1.2 规则目录包含 10 条 Unit、10 条 API 和 10 条 E2E 规则。`ata be
 
 审计器绝不 import 或执行被审计源码。它不证明测试强度、运行时质量、覆盖率、变异得分或发布就绪性。将发现项用于发布决定前，请先阅读[规则目录](./docs/zh/rules.md)。
 
+分析器在文件内复用已解析的语法树。[测试级分析](./src/rules/test-analysis.ts)在当前评估中共享可执行遍历和断言事实。[回调执行](./src/rules/callback-execution.ts)和[本地 Helper 可达性](./src/rules/local-helper-reachability.ts)限定支持的源码形式。[Node 注册读取](./src/core/node-test-registration.ts)处理支持的回调和 Options 形式。[源码控制流工具](./src/rules/source-flow.ts)限定 catch 可达性和日志证据。[性能基线](./docs/zh/performance-baseline.md)使用生成的源码测量分析过程。
+
 ## 文档导航
 
 - [规则目录](./docs/zh/rules.md) · [需求](./docs/zh/requirements.md) · [架构](./docs/zh/architecture.md)
+- [测试身份](./docs/zh/test-identity.md) · [Benchmark 归属](./docs/zh/benchmark-ownership.md) · [报告视觉基线](./docs/zh/visual-report-baseline.md)
 - [项目上下文](./docs/zh/context.md) · [迭代路线图](./docs/zh/roadmap.md) · [开发指南](./docs/zh/development.md)
 - [贡献指南](./CONTRIBUTING_ZH.md) · [English](./CONTRIBUTING.md)
 - [中文实施记录](./docs/history/implementation-notes.md)
 
 ## 下一步
 
-v1.2.1 是当前稳定发布版本。v1.2.2 正确性修复和 v1.3 静态分析改进尚未交付，详见[迭代路线图](./docs/zh/roadmap.md)。
+v1.2.1 是当前稳定发布版本。v1.2.2 和 v1.3 改动已在本地实施，但尚未交付为正式发布版本，发布门禁仍待决策，详见[迭代路线图](./docs/zh/roadmap.md)。
 
 ## 参与贡献
 
