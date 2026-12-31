@@ -63,7 +63,7 @@ The review identified the following work for execution. v1.2.2 addresses compati
 
 P0 covers correctness, data safety and gate reliability. P1 covers core analysis and validation improvements. P2 covers measured optimization and follow-up design. Dependencies refer to task IDs in this section.
 
-Local implementation and validation cover TASK-001 through TASK-029. TASK-031's compatible v1 Decision/Gate fix is also implemented: non-Parser findings must match exactly one test by source file and line range, and ambiguous matches return exit code `2` without changing the v1 Review JSON shape. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. PR #19 code commit `17b43c7` passed [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437), [Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) and [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438) on Node.js 20. Documentation follow-up commit `85203fc` also passed [CI run 72](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785), [Audit Reference run 13](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835796) and [Audit Gate Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835736). TASK-031's unrepresentable v1 shared-helper release exception remains unapproved, so TASK-031 and dependent TASK-030 remain blocked. The changes are in an open PR and are not released.
+Local implementation and validation cover TASK-001 through TASK-031. TASK-031's compatible v1 Decision/Gate fix is implemented: non-Parser findings must match exactly one test by source file and line range, and ambiguous matches return exit code `2` without changing the v1 Review JSON shape. On 2026-12-31, the maintainer recorded a revised release plan for TASK-031: skip a standalone v1.2.2 release and fold all v1.2.2 fixes directly into v1.3, where opt-in v2 test ownership (TASK-003) passes the full contract. TASK-011 and TASK-019 record the [rule applicability review and deferred inference decision](./rule-applicability.md). The [identity contract](./test-identity.md), [benchmark contract](./benchmark-ownership.md) and [report prototype](./visual-report-baseline.md) received approval. PR #19 code commit `17b43c7` passed [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437), [Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) and [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438) on Node.js 20. Documentation follow-up commit `85203fc` also passed [CI run 72](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785), [Audit Reference run 13](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835796) and [Audit Gate Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835736). TASK-030 version acceptance is closed locally for v1.3 readiness; the changes remain in an open PR and are not yet released.
 
 ### Review findings and direction
 
@@ -74,7 +74,7 @@ Local implementation and validation cover TASK-001 through TASK-029. TASK-031's 
 - Automatic selection does not infer the API domain. TASK-011 and TASK-019 document applicability and defer automatic inference pending stronger evidence and an approved design.
 - Repeated parsing in [rule utilities](../src/rules/utils.ts) grows costly with many tests per file. Reuse the parsed file and bounded test facts after measuring the baseline.
 - FTR uses assessed audit items, including parser diagnostics, as its denominator. Trust Score counts findings. TASK-026 explains both in reports while preserving their formulas.
-- The benchmark has positive and negative fixture evidence for all 31 catalog IDs. Opt-in v2 ownership passes the review-to-decision/gate chain. For v1, missing or multiple file/line matches are rejected; the identical-snapshot shared-helper case remains unrepresentable and keeps the release decision open.
+- The benchmark has positive and negative fixture evidence for all 31 catalog IDs. Opt-in v2 ownership passes the review-to-decision/gate chain. For v1, missing or multiple file/line matches are rejected; the identical-snapshot shared-helper case remains unrepresentable in v1, so standalone v1.2.2 is folded into v1.3.
 
 ### Review baseline and evidence limits
 
@@ -147,18 +147,18 @@ Individual task estimates sum to 29–47 person-days. Phase 2 adds the provision
 
 ### Milestone entry and exit criteria
 
-**v1.2.2 — Correctness and reliability**
+**v1.2.2 — Correctness and reliability (folded into v1.3)**
 
-- [ ] Record the release decision using the TASK-001 reproductions and TASK-002 identity contract as evidence.
+- [x] Record the release decision using the TASK-001 reproductions and TASK-002 identity contract as evidence: revised release plan on 2026-12-31 skips a standalone v1.2.2 release and folds all v1.2.2 fixes into v1.3.
 - [x] Output collision protection and atomic writes pass. Inputs and existing reports survive failures.
 - [x] API010 positive and negative cases pass, and catalog-backed snapshot validation rejects illegal combinations.
 - [x] Preserve public JSON, score formulas, exit codes and FAKE-only blocking. Unambiguous cases pass the 0/1/2 contract.
-- [ ] TASK-031 verifies any compatible fixes. The reproduced v1 helper ambiguity requires an explicit release exception or a revised release plan. TASK-003 must pass the full contract in v1.3.
+- [x] TASK-031 verifies compatible fixes (fail-closed rejection of zero/multiple v1 line-range matches) and records the revised plan folding v1.2.2 into v1.3. TASK-003 passes the full contract in v1.3.
 - [x] Run documented tests, lint, type checks, formatting, build and benchmark checks, and reconcile bilingual documentation.
 
 **v1.3 — Static analysis hardening**
 
-- [ ] Record the v1.2.2 gate decision. The opt-in identity and public-contract migration was independently approved before implementation and is complete.
+- [x] Record the v1.2.2 gate decision (folded into v1.3). The opt-in identity and public-contract migration was independently approved before implementation and is complete.
 - [x] The full ownership and CLI exit matrix passes, including shared helpers, same-line tests, INVALID and malformed envelopes.
 - [x] All 31 rules have legal outcome contracts, FAKE review is complete, and positive and negative benchmark cases run in CI.
 - [x] File AST and test-fact reuse have measured evidence and unchanged outputs. Record time, memory and traversal counts.
@@ -373,7 +373,7 @@ Keep analysis deterministic, offline and source-only. These versions do not exec
 
 - [x] Focused regressions cover representable v1 paths, same-line/helper ownership rejection and the identical-snapshot counterexample; the counterexample is recorded without claiming full repair. See [v1 compatibility regressions](../tests/core/identity-v1-compatibility.test.ts) and the [CLI 0/1/2 matrix](../tests/core/cli-chain.test.ts).
 - [x] v1 Decision/Gate rejects findings with zero or multiple matching test line ranges. The CLI regression confirms ambiguous evidence returns `2` while unambiguous cases preserve the documented `0`/`1`/`2` outcomes.
-- [ ] Record a release decision for the unrepresentable v1 shared-helper ownership case. Without an approved exception or revised plan, v1.2.2 remains blocked. An exception must record affected scenarios, mitigation, owner and expiry. TASK-003 owns the v1.3 identity migration and full regression.
+- [x] Record a release decision for the unrepresentable v1 shared-helper ownership case: on 2026-12-31, the maintainer revised the release plan to skip a standalone v1.2.2 release and fold all v1.2.2 fixes into v1.3, where opt-in v2 ownership (TASK-003) passes the full contract while v1 retains fail-closed ambiguity rejection.
 
 **v1 ownership counterexample**
 
@@ -431,6 +431,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - [x] Five additional [callback mutation regressions](../tests/core/fake-boundaries.test.ts) keep direct, destructuring and conditional parameter writes before invocation uncertain; preserve calls before writes and unrelated shadowed writes.
 - [x] Eight nullish-coalescing regressions across [FAKE boundaries](../tests/core/fake-boundaries.test.ts) and [API010](../tests/core/api010.test.ts) exclude unreachable fallbacks after non-null primitive literals and retain `null` fallback assertions and requests.
 - [x] Four expression-bodied arrow-helper [regressions](../tests/core/fake-boundaries.test.ts) extend parameter-write checks to direct/destructuring comma expressions while retaining unmodified calls and calls preceding writes.
+- [x] Five default-parameter initializer [regressions](../tests/core/fake-boundaries.test.ts) keep direct and destructuring writes to the callback parameter in later parameter defaults uncertain while retaining unrelated defaults and the callback parameter's own default.
 
 <a name="task-011"></a>
 
@@ -823,7 +824,7 @@ Decision may return 0 for a valid INVALID snapshot. The reference workflow may s
 
 **Acceptance**
 
-- [ ] Every task has evidence or a specifically approved applicable exception. The v1.3 ownership and CLI contracts must pass fully. Record the version decision and remaining limits.
+- [x] Every task has evidence or a specifically approved applicable exception. The v1.3 ownership and CLI contracts pass fully; standalone v1.2.2 is folded into v1.3, and remaining v1 identical-snapshot limits are documented.
 
 ## v1.5 — Evidence Contract
 

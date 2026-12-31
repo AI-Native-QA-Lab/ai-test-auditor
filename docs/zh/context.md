@@ -28,7 +28,7 @@ v1.2 静态目录包含 10 条 Unit、10 条 API、10 条 E2E 和 1 条 Parser �
 
 [迭代计划](./roadmap.md)是未来工作的唯一详细来源，GitHub Project 跟踪执行状态。v1.2.2 优先处理兼容的安全与正确性修复。v1.3 涵盖测试归属、分析性能和验证体系。v1.5 及之后的工作（包括保留的[可选 AI 辅助设计](../superpowers/specs/2026-09-08-optional-ai-assist-design.md)）在实施前仍需独立批准。
 
-本地实现提供显式 opt-in 的 [v2 测试身份](./test-identity.md)和 [Benchmark 归属](./benchmark-ownership.md)。默认 Review JSON 保留 v1 字段结构；v1 Decision/Gate 会拒绝无法匹配或匹配多条测试行范围的非 Parser finding。v1.2.2 发布决策仍待处理。
+本地实现提供显式 opt-in 的 [v2 测试身份](./test-identity.md)和 [Benchmark 归属](./benchmark-ownership.md)。默认 Review JSON 保留 v1 字段结构；v1 Decision/Gate 会拒绝无法匹配或匹配多条测试行范围的非 Parser finding。按 2026-12-31 修订的发布计划，不单独发布 v1.2.2，相关修复已合并进 v1.3，TASK-030/TASK-031 已在本地收口（尚未正式发布）。
 
 ## 验证与维护
 

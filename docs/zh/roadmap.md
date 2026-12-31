@@ -65,7 +65,7 @@ v1.2.2 保留公开 Review JSON 字段结构和已文档化的退出码含义。
 
 P0 涵盖正确性、数据安全和门禁可靠性。P1 涵盖核心分析与验证改进。P2 涵盖需测量收益的优化和后续设计。依赖使用本节的任务编号。
 
-本地实现和验证已覆盖 TASK-001 至 TASK-029。TASK-031 的兼容 v1 Decision/Gate 修复也已完成：非 Parser Finding 必须按源码文件和行范围唯一匹配一个测试；匹配有歧义时返回退出码 `2`，且不改变 v1 Review JSON 结构。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。PR #19 的代码提交 `17b43c7` 已在 Node.js 20 上通过 [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437)、[Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) 和 [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438)。文档跟进提交 `85203fc` 也已通过 [CI run 72](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785)、[Audit Reference run 13](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835796) 和 [Audit Gate Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835736)。v1 无法表达的共享 Helper 发布例外仍未获批，因此 TASK-031 和依赖它的 TASK-030 继续阻塞。改动处于开放 PR 中，尚未发布。
+本地实现和验证已覆盖 TASK-001 至 TASK-031。TASK-031 的兼容 v1 Decision/Gate 修复已完成：非 Parser Finding 必须按源码文件和行范围唯一匹配一个测试；匹配有歧义时返回退出码 `2`，且不改变 v1 Review JSON 结构。2026-12-31 维护者记录了 TASK-031 的修订发布计划：不单独发布 v1.2.2，将 v1.2.2 的全部修复直接合并进 v1.3，由 v1.3 的 opt-in v2 测试归属（TASK-003）通过完整契约。TASK-011 和 TASK-019 已记录[规则适用范围复核及推断延期决定](./rule-applicability.md)。[身份契约](./test-identity.md)、[Benchmark 契约](./benchmark-ownership.md)和[报告原型](./visual-report-baseline.md)已获批准。PR #19 的代码提交 `17b43c7` 已在 Node.js 20 上通过 [CI run 70](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823437)、[Audit Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823429) 和 [Audit Gate Reference run 11](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51536823438)。文档跟进提交 `85203fc` 也已通过 [CI run 72](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835785)、[Audit Reference run 13](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835796) 和 [Audit Gate Reference run 12](https://github.com/AI-Native-QA-Lab/ai-test-auditor/actions/runs/51538835736)。TASK-030 已在本地完成 v1.3 版本验收收口；改动仍处于开放 PR 中，尚未发布。
 
 ### 审查发现与优化方向
 
@@ -76,7 +76,7 @@ P0 涵盖正确性、数据安全和门禁可靠性。P1 涵盖核心分析与�
 - 自动选择目前不会推断 API 领域。TASK-011、TASK-019 已复核规则适用性并延期自动推断。
 - [规则工具](../../src/rules/utils.ts)重复解析文件，测试较多时开销增长。先测量基线，再复用文件 AST 和有边界的测试事实。
 - FTR 以已评估审计项为分母，包含 Parser 诊断。Trust Score 按 Finding 扣分。TASK-026 在保留公式的同时解释两种口径。
-- Benchmark 的 31 个目录 ID 均有正向和不可触发样例证据。opt-in v2 归属已通过 Review 到 Decision/Gate 链路。v1 中按文件和行范围匹配不到或匹配多个测试的 Finding 会被拒绝；相同快照的共享 Helper 场景仍无法表达，发布决策保持开放。
+- Benchmark 的 31 个目录 ID 均有正向和不可触发样例证据。opt-in v2 归属已通过 Review 到 Decision/Gate 链路。v1 中按文件和行范围匹配不到或匹配多个测试的 Finding 会被拒绝；相同快照的共享 Helper 场景在 v1 中仍无法表达，因此不单独发布 v1.2.2，合并进 v1.3。
 
 ### 审查基线与证据边界
 
@@ -147,18 +147,18 @@ Epic 在其全部任务验收证据与版本决策记录齐备后关闭。跨版
 
 ### 版本进入与退出条件
 
-**v1.2.2 — 正确性与可靠性**
+**v1.2.2 — 正确性与可靠性（合并进 v1.3）**
 
-- [ ] 使用 TASK-001 的真实复现和 TASK-002 的身份契约作为证据，记录发布决策。
+- [x] 使用 TASK-001 的真实复现和 TASK-002 的身份契约作为证据，记录发布决策：2026-12-31 修订发布计划，不单独发布 v1.2.2，将全部修复合并进 v1.3。
 - [x] 输出路径保护与原子写入通过，输入内容和已有报告在失败时保持不变。
 - [x] API010 误报反例及合法正例通过，规则目录与快照校验拒绝非法组合。
 - [x] 保留公开 JSON、评分公式、退出码及仅 FAKE 阻断。无歧义场景须通过 0/1/2 契约。
-- [ ] TASK-031 验证可兼容的修复。已复现的 v1 Helper 歧义须明确批准发布例外或调整计划。TASK-003 须在 v1.3 通过完整契约。
+- [x] TASK-031 验证可兼容修复（拒绝零条或多条 v1 行范围匹配），并记录合并进 v1.3 的修订发布计划。TASK-003 在 v1.3 通过完整契约。
 - [x] 运行项目文档规定的测试、lint、类型、格式、构建和基准检查，核对双语文档。
 
 **v1.3 — 静态分析强化**
 
-- [ ] 记录 v1.2.2 发布门槛决策。opt-in 身份和公开契约迁移已在实施前独立获批并完成。
+- [x] 记录 v1.2.2 发布门槛决策（合并进 v1.3）。opt-in 身份和公开契约迁移已在实施前独立获批并完成。
 - [x] 完整归属与 CLI 退出码矩阵通过，包括共享 Helper、同行测试、INVALID 和非法 Envelope。
 - [x] 31 条规则具有合法输出契约，FAKE 复核完成，正反 Benchmark 完整且纳入 CI。
 - [x] 文件 AST 与测试事实复用有测量证据，输出一致；记录耗时、内存与遍历计数。
@@ -373,7 +373,7 @@ v1.5 进入条件为核心任务通过或有明确批准的例外，并完成独
 
 - [x] 聚焦回归覆盖可表达的 v1 路径、同行/Helper 归属拒绝和相同快照反例；记录该反例且不声称已完整修复。见 [v1 兼容回归](../../tests/core/identity-v1-compatibility.test.ts) 与 [CLI 0/1/2 矩阵](../../tests/core/cli-chain.test.ts)。
 - [x] v1 Decision/Gate 会拒绝匹配零条或多条测试行范围的 finding。CLI 回归确认歧义证据返回 `2`，无歧义场景继续符合文档化的 `0`/`1`/`2` 结果。
-- [ ] 记录 v1 共享 Helper 无法表达归属场景的发布决策。未批准例外或修订计划前，v1.2.2 保持阻塞。例外须注明受影响场景、缓解措施、负责人和到期时间。TASK-003 负责 v1.3 身份迁移和完整回归。
+- [x] 记录 v1 共享 Helper 无法表达归属场景的发布决策：2026-12-31 维护者修订发布计划，不单独发布 v1.2.2，将 v1.2.2 全部修复合并进 v1.3；v1.3 的 opt-in v2 归属（TASK-003）通过完整契约，v1 保留 fail-closed 歧义拒绝行为。
 
 **v1 归属反例**
 
@@ -431,6 +431,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 - [x] 新增五项[回调参数写入回归](../../tests/core/fake-boundaries.test.ts)：调用前的直接、解构和条件写入保持不确定，保留调用后的写入及无关遮蔽作用域的正例。
 - [x] [FAKE 边界](../../tests/core/fake-boundaries.test.ts)与 [API010](../../tests/core/api010.test.ts)新增八项空值合并回归：排除非空基本字面量后不可达的右侧，保留 `null` 右侧的断言及请求正例。
 - [x] 四项表达式体箭头 Helper [回归](../../tests/core/fake-boundaries.test.ts)将参数写入检查扩展到直接/解构赋值的逗号表达式，同时保留未改写参数及调用后写入的正例。
+- [x] 五项默认参数初始化器[回归](../../tests/core/fake-boundaries.test.ts)将后续参数默认值中对回调参数的直接与解构写入保持为不确定，同时保留无关默认值与回调参数自身默认值的正例。
 
 <a name="task-011"></a>
 
@@ -818,7 +819,7 @@ test('a', () => { bad(); }); test('b', () => { ok(); });
 
 **验收标准**
 
-- [ ] 每项任务均有证据或明确批准的适用例外。v1.3 归属与 CLI 契约必须完整通过，记录版本决策与剩余限制。
+- [x] 每项任务均有证据或明确批准的适用例外。v1.3 归属与 CLI 契约完整通过；不单独发布 v1.2.2（已合并进 v1.3），并记录 v1 相同快照的剩余限制。
 
 ## v1.5：Evidence Contract
 

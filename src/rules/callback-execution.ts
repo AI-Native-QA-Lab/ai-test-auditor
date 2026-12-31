@@ -195,6 +195,11 @@ function localHelperCallbackInvocation(
     return 'not-invoked';
   }
   const parameterName = parameter.name.text;
+  const rewrittenInParameters = helperCallback.parameters
+    .slice(argumentIndex + 1)
+    .some((laterParameter) =>
+      hasPotentialWriteInScope(laterParameter, parameterName, parameter),
+    );
 
   let guaranteed = false;
   let possible = false;
@@ -212,12 +217,9 @@ function localHelperCallbackInvocation(
       !isShadowedBeforeScope(node.expression, parameterName, helperCallback)
     ) {
       // 参数在调用前可能被改写时，不能证明调用的是传入的原始回调。
-      const rewritten = hasPotentialWriteInScope(
-        callbackBody,
-        parameterName,
-        parameter,
-        node,
-      );
+      const rewritten =
+        rewrittenInParameters ||
+        hasPotentialWriteInScope(callbackBody, parameterName, parameter, node);
       if (!conditional && !node.questionDotToken && !rewritten)
         guaranteed = true;
       else possible = true;

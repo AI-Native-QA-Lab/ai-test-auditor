@@ -11,7 +11,11 @@ export function isLocallyReachable(node: ts.Node, boundary?: ts.Node): boolean {
   while (current !== boundary) {
     const parent = current.parent;
     if (!parent || ts.isFunctionLike(parent)) return boundary === undefined;
-    if (ts.isBlock(parent) || ts.isSourceFile(parent)) {
+    if (
+      ts.isBlock(parent) ||
+      ts.isSourceFile(parent) ||
+      ts.isCaseOrDefaultClause(parent)
+    ) {
       for (const statement of parent.statements) {
         if (statement === current) break;
         if (isAbruptStatement(statement)) return false;

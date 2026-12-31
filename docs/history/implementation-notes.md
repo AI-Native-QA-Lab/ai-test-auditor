@@ -1,5 +1,17 @@
 # 实施经验
 
+## 2026-12-31 switch 子句内不可达回调调用的 P1 修复
+
+复核 `src/rules/source-flow.ts` 的 `isLocallyReachable` 时发现，语句前置中断检查仅覆盖 `ts.Block` 和 `ts.SourceFile`，未覆盖 `ts.CaseClause` / `ts.DefaultClause`，导致本地 Helper 在 `switch` 的 `case`/`default` 子句中 `break`/`return` 之后调用回调参数时仍被误计为不确定执行证据（将 `UT001` 降为 `WEAK`）。先在 `tests/core/fake-boundaries.test.ts` 新增 `switch` 子句正反回归，观察到 2 项预期 RED；随后将 `ts.isCaseOrDefaultClause(parent)` 纳入 `isLocallyReachable`，70 项 `fake-boundaries` 测试全部转绿，并同步双语规则文档。
+
+## 2026-12-31 TASK-031 发布计划修订与 TASK-030 版本验收收口
+
+维护者就 TASK-031 无法在 v1 快照中表达的共享 Helper 归属反例作出修订发布计划决定：不单独发布 v1.2.2，将 v1.2.2 的全部安全写入、API010 收窄、规则目录/快照校验以及 v1 Decision/Gate 歧义拒绝（退出码 `2`）直接合并进 v1.3。v1.3 中 opt-in v2 测试身份与归属（TASK-003）已通过完整 Review/Decision/Gate/Benchmark 契约，v1 保留原有 JSON 字段与 fail-closed 歧义拒绝行为，并继续如实记录同行互换 Helper 的 v1 相同快照边界。双语 `docs/roadmap.md`、`docs/zh/roadmap.md`、`docs/context.md` 与 `docs/zh/context.md` 已同步关闭 TASK-031 与 TASK-030 验收项；PR #19 仍保持 open、未合并、未打 tag 发布。
+
+## 2026-12-31 默认参数初始化器回调改写检查补齐
+
+复核发现本地 Helper 后续参数的默认初始化器（如 `function invoke(cb, unused = (cb = () => {}))` 或解构赋值 `unused = ({ cb } = replacement)`）可在进入函数体前改写回调参数，但此前 `hasPotentialWriteInScope` 仅扫描函数体，导致原始回调被误判为确定执行并触发 UT002 FAKE。先基于 `tests/core/fake-boundaries.test.ts` 中新增的五项正反回归观察到 3 项预期 RED（2 项无关/自身默认值正例通过）；随后将 `hasPotentialWriteInScope` 的扫描根类型扩展至 `ts.ParameterDeclaration`，并在 `localHelperCallbackInvocation` 中检查 `argumentIndex + 1` 之后的参数节点。修复后 `tests/core/fake-boundaries.test.ts` 全部 63 项通过。双语规则与 Roadmap 同步更新，TASK-031 发布决策与 TASK-030 版本结论继续阻塞。
+
 ## 2026-12-24 表达式体 Helper 参数检查补齐
 
 P1 复核发现参数写入检查被 ts.isBlock 限制，表达式体箭头 Helper 的直接和解构写入仍可能将原始回调误认成确定执行，导致 UT002 FAKE 误报。新增四项正反回归，先观察两项 RED、两项正例通过；将 hasPotentialWriteInScope 的扫描根类型扩展为表达式并移除调用方块状函数体限制，复用原有词法遮蔽和写入位置检查。修复后 FAKE 边界与回调聚焦 59 项通过。中英文规则及 Roadmap 同步，TASK-031 发布决策与 TASK-030 保持阻塞。

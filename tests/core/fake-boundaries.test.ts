@@ -41,10 +41,28 @@ it('retains an assertion in a null fallback', () => {
 });
 
 it.each([
+  'switch (mode) { case "a": break; expect(1).toBe(1); }',
+  'switch (mode) { case "a": return; expect(1).toBe(1); }',
+  'switch (mode) { default: throw new Error("stop"); expect(1).toBe(1); }',
+])('ignores unreachable assertions in switch clauses: %s', (body) => {
+  expect(classifications(body, 'UT002')).toEqual([]);
+  expect(classifications(body, 'UT001')).toEqual(['FAKE']);
+});
+
+it.each([
+  'switch (mode) { case "a": expect(1).toBe(1); break; }',
+  'switch (mode) { default: expect(1).toBe(1); return; }',
+])('retains reachable assertions in switch clauses: %s', (body) => {
+  expect(classifications(body, 'UT002')).toEqual(['FAKE']);
+});
+
+it.each([
   'function invoke(cb) { return; cb(); }',
   'function invoke(cb) { throw new Error("stop"); cb(); }',
   'function invoke(cb) { if (false) cb(); }',
   'function invoke(cb) { while (false) cb(); }',
+  'function invoke(cb) { switch (mode) { case "a": break; cb(); } }',
+  'function invoke(cb) { switch (mode) { default: return; cb(); } }',
 ])('does not follow an unreachable helper callback: %s', (helper) => {
   const body = `${helper} invoke(() => { expect(1).toBe(1); });`;
   expect(classifications(body, 'UT002')).not.toContain('FAKE');
@@ -57,6 +75,9 @@ it.each([
   'function invoke(cb) { if (replace) cb = other; cb(); }',
   'const invoke = cb => (cb = () => {}, cb());',
   'const invoke = cb => (({ cb } = replacement), cb());',
+  'function invoke(cb, unused = (cb = () => {})) { cb(); }',
+  'const invoke = (cb, unused = (cb = () => {})) => cb();',
+  'function invoke(cb, unused = ({ cb } = replacement)) { cb(); }',
 ])('keeps a rewritten helper callback uncertain: %s', (helper) => {
   const body = `${helper} invoke(() => { expect(1).toBe(1); });`;
   expect(classifications(body, 'UT002')).not.toContain('FAKE');
@@ -68,6 +89,8 @@ it.each([
   'function invoke(cb) { { let cb; cb = other; } cb(); }',
   'const invoke = cb => (cb(), cb = other);',
   'const invoke = cb => cb();',
+  'function invoke(cb, unused = 1) { cb(); }',
+  'function invoke(cb = other) { cb(); }',
 ])('preserves a helper callback before unrelated writes: %s', (helper) => {
   expect(
     classifications(`${helper} invoke(() => { expect(1).toBe(1); });`, 'UT002'),
