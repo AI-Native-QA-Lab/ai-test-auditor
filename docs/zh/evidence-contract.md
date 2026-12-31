@@ -93,3 +93,4 @@
 ## 离线适配器
 
 - **Stryker Mutation JSON（`ata evidence-from-stryker <strykerReport> --review <v2ReviewJson> [--output <path>]`）：** 将已生成的 Stryker 变异测试 JSON 报告离线转换为 `mutation` 证据 envelope，不运行 Stryker 或被审计测试。Stryker 测试条目按相对 POSIX 路径 + 注册行号唯一映射到 schema v2 `testId`（无行号时回退到唯一精确测试名）；未匹配或存在歧义的条目保守跳过。
+- **Vitest/Jest Runtime JSON（`ata evidence-from-runtime <runtimeReport> --review <v2ReviewJson> [--output <path>]`）：** 将已生成的 Vitest（`--reporter=json`）或 Jest（`--json`）运行报告离线转换为 `runtime` 证据 envelope（`runtime.test_passed`、`runtime.test_failed`、`runtime.test_skipped`），不执行测试。测试条目按相对 POSIX 路径 + 行号唯一映射到 schema v2 `testId`（无行号时回退到唯一精确标题）；未匹配或存在歧义的条目保守跳过。

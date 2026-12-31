@@ -29,6 +29,7 @@ import {
   type EvidenceEnvelope,
 } from './core/evidence.js';
 import { loadStrykerEvidence } from './core/stryker-evidence.js';
+import { loadRuntimeEvidence } from './core/runtime-evidence.js';
 import { PolicyError } from './core/policy.js';
 import { BaselineError } from './core/baseline.js';
 import {
@@ -296,6 +297,39 @@ export async function runCli(
         const serialized = `${JSON.stringify(envelope, null, 2)}\n`;
         if (options.output) {
           await protectReportInputs(strykerReport, options.output, [
+            options.review,
+          ]);
+          await writeReport(options.output, serialized);
+        } else {
+          io.stdout(serialized);
+        }
+        resultCode = 0;
+      },
+    );
+
+  program
+    .command('evidence-from-runtime')
+    .description(
+      'Convert a Vitest/Jest JSON report into a v1.5 runtime evidence envelope',
+    )
+    .argument('<runtimeReport>', 'Vitest/Jest JSON report path')
+    .requiredOption(
+      '--review <path>',
+      'v2 static review JSON path used to map tests to testId',
+    )
+    .option('-o, --output <path>', 'write evidence JSON to file')
+    .action(
+      async (
+        runtimeReport: string,
+        options: { readonly review: string; readonly output?: string },
+      ) => {
+        const envelope = await loadRuntimeEvidence(
+          runtimeReport,
+          options.review,
+        );
+        const serialized = `${JSON.stringify(envelope, null, 2)}\n`;
+        if (options.output) {
+          await protectReportInputs(runtimeReport, options.output, [
             options.review,
           ]);
           await writeReport(options.output, serialized);

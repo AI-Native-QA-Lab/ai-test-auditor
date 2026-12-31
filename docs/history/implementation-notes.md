@@ -1,5 +1,13 @@
 # 实施经验
 
+## 2026-12-31 第二个离线证据适配器：Vitest/Jest Runtime JSON -> v1.5 Evidence Envelope
+
+继续在 `develop` 上完成 `runtime` 离线证据适配器（纯离线 JSON 转换，不执行测试、不访问网络）：
+
+1. 新增 `src/core/runtime-evidence.ts`：实现 `convertRuntimeReportToEvidence` 与受限读取 `loadRuntimeEvidence`（16 MiB 普通文件分块读取 + plain object 校验）。按相对 POSIX 路径（支持绝对路径后缀匹配）+ 行号（或唯一精确标题）将 Vitest/Jest `testResults[].assertionResults[]` 映射到 v2 `testId`，未匹配或歧义条目保守跳过；将 `passed`、`failed`、`skipped`/`pending`/`todo` 分别映射为 `runtime.test_passed`、`runtime.test_failed`、`runtime.test_skipped`，并通过 `parseEvidenceEnvelope` 自检。
+2. 在 `src/cli.ts` 新增 `ata evidence-from-runtime <runtimeReport> --review <v2ReviewJson> [--output <path>]`，复用 `protectReportInputs` 与 `writeReport` 原子写入。
+3. TDD：先写 `tests/core/runtime-evidence.test.ts` 观察模块缺失 RED，实现后 4/4 GREEN（含 CLI 端到端喂给 `review --schema-version 2 --evidence` 验证）。同步更新双语 `evidence-contract.md`。
+
 ## 2026-12-31 首个离线证据适配器：Stryker Mutation JSON -> v1.5 Evidence Envelope
 
 按用户选择完成第一个真实 `--evidence` Producer（纯离线转换，不执行 Stryker 或测试、不访问网络）：
