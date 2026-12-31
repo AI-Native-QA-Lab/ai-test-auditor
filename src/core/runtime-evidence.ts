@@ -1,50 +1,26 @@
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
 import {
   EVIDENCE_LIMITS,
   EvidenceError,
+  isPlainObject,
+  loadBoundedTextFile,
+  loadV2ReviewTests,
+  matchesRelativeFilePath,
+  normalizePosixPath,
   parseEvidenceEnvelope,
+  positiveInt,
   type EvidenceEnvelope,
   type EvidenceRecord,
+  type MappableV2Test,
 } from './evidence.js';
 
-export interface RuntimeMappableTest {
-  readonly name: string;
-  readonly line: number;
-  readonly testId?: string;
-  readonly relativeFilePath?: string;
-}
+export type RuntimeMappableTest = MappableV2Test;
 
 interface NormalizedRuntimeEntry {
   readonly filePath: string;
   readonly title: string;
   readonly line?: number;
   readonly status: 'passed' | 'failed' | 'skipped';
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
-function normalizePosixPath(value: string): string {
-  return value.replaceAll('\\', '/').replace(/^\.\//, '');
-}
-
-function positiveInt(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1
-    ? value
-    : undefined;
-}
-
-function matchesFilePath(reportPath: string, relativePath: string): boolean {
-  const normReport = normalizePosixPath(reportPath);
-  const normRel = normalizePosixPath(relativePath);
-  return normReport === normRel || normReport.endsWith(`/${normRel}`);
 }
 
 function mapVitestStatus(
@@ -125,26 +101,16 @@ function extractPlaywrightEntries(
         const specTests = Array.isArray(spec.tests) ? spec.tests : [];
         for (const testItem of specTests) {
           if (!isPlainObject(testItem)) continue;
+          const lastResult =
+            Array.isArray(testItem.results) && testItem.results.length > 0
+              ? testItem.results[testItem.results.length - 1]
+              : undefined;
           const rawStatus =
             typeof testItem.status === 'string'
               ? testItem.status
-              : Array.isArray(testItem.results) &&
-                  testItem.results.length > 0 &&
-                  isPlainObject(
-                    testItem.results[testItem.results.length - 1],
-                  ) &&
-                  typeof (
-                    testItem.results[testItem.results.length - 1] as Record<
-                      string,
-                      unknown
-                    >
-                  ).status === 'string'
-                ? ((
-                    testItem.results[testItem.results.length - 1] as Record<
-                      string,
-                      unknown
-                    >
-                  ).status as string)
+              : isPlainObject(lastResult) &&
+                  typeof lastResult.status === 'string'
+                ? lastResult.status
                 : '';
           const status = mapPlaywrightStatus(rawStatus);
           if (!status || !specFile) continue;
@@ -181,17 +147,33 @@ function parseXmlAttributes(raw: string): Record<string, string> {
 }
 
 function extractJunitEntries(xml: string): NormalizedRuntimeEntry[] {
-  if (!/<test(?:suites|suite|case)\b/.test(xml)) {
+  const cleaned = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '');
+  if (!/<test(?:suites|suite|case)\b/.test(cleaned)) {
     throw new EvidenceError(
       'JUnit XML report must contain <testsuites>, <testsuite>, or <testcase> elements.',
     );
   }
   const entries: NormalizedRuntimeEntry[] = [];
-  const testcasePattern = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;
-  for (const match of xml.matchAll(testcasePattern)) {
-    const attrs = parseXmlAttributes(match[1] ?? '');
-    const body = match[2] ?? '';
-    const filePath = attrs.file || attrs.classname || '';
+  const tokenPattern =
+    /<testsuite\b([^>]*)>|<\/testsuite>|<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+  const suiteFiles: string[] = [];
+
+  for (const match of cleaned.matchAll(tokenPattern)) {
+    const token = match[0];
+    if (token.startsWith('<testsuite')) {
+      const attrs = parseXmlAttributes(match[1] ?? '');
+      const inherited = suiteFiles[suiteFiles.length - 1] ?? '';
+      suiteFiles.push(attrs.file || inherited);
+      continue;
+    }
+    if (token === '</testsuite>') {
+      suiteFiles.pop();
+      continue;
+    }
+    const attrs = parseXmlAttributes(match[2] ?? '');
+    const body = match[3] ?? '';
+    const inheritedFile = suiteFiles[suiteFiles.length - 1] ?? '';
+    const filePath = attrs.file || inheritedFile || attrs.classname || '';
     const title = attrs.name || '';
     const parsedLine = attrs.line ? Number.parseInt(attrs.line, 10) : undefined;
     const line = positiveInt(parsedLine);
@@ -250,7 +232,7 @@ function buildRuntimeEnvelope(
     const entry = entries[i];
     const sameFile = entry.filePath
       ? v2Tests.filter((test) =>
-          matchesFilePath(entry.filePath, test.relativeFilePath),
+          matchesRelativeFilePath(entry.filePath, test.relativeFilePath),
         )
       : [];
     if (sameFile.length === 0) continue;
@@ -332,81 +314,17 @@ export function convertRuntimeReportToEvidence(
   );
 }
 
-async function loadBoundedText(
-  filePath: string,
-  label: string,
-): Promise<string> {
-  let handle;
-  try {
-    handle = await open(filePath, 'r');
-  } catch (error) {
-    throw new EvidenceError(
-      `Failed to read ${label} "${filePath}": ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  try {
-    const info = await handle.stat();
-    if (!info.isFile()) {
-      throw new EvidenceError(`${label} "${filePath}" must be a regular file.`);
-    }
-    if (info.size > EVIDENCE_LIMITS.maxFileBytes) {
-      throw new EvidenceError(
-        `${label} "${filePath}" exceeds max size of ${EVIDENCE_LIMITS.maxFileBytes} bytes.`,
-      );
-    }
-    const chunks: Buffer[] = [];
-    let totalBytes = 0;
-    const buffer = Buffer.allocUnsafe(64 * 1024);
-    while (true) {
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
-      if (bytesRead === 0) break;
-      totalBytes += bytesRead;
-      if (totalBytes > EVIDENCE_LIMITS.maxFileBytes) {
-        throw new EvidenceError(
-          `${label} "${filePath}" exceeds max size of ${EVIDENCE_LIMITS.maxFileBytes} bytes.`,
-        );
-      }
-      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
-    }
-    return Buffer.concat(chunks, totalBytes).toString('utf8');
-  } finally {
-    await handle.close();
-  }
-}
-
 export async function loadRuntimeEvidence(
   reportPath: string,
   reviewJsonPath: string,
 ): Promise<EvidenceEnvelope> {
-  const [reportText, reviewText] = await Promise.all([
-    loadBoundedText(reportPath, 'runtime report'),
-    loadBoundedText(reviewJsonPath, 'v2 review JSON'),
+  const [reportText, tests] = await Promise.all([
+    loadBoundedTextFile(reportPath, 'runtime report'),
+    loadV2ReviewTests(reviewJsonPath),
   ]);
 
-  let reviewRaw: unknown;
-  try {
-    reviewRaw = JSON.parse(reviewText) as unknown;
-  } catch (error) {
-    throw new EvidenceError(
-      `Invalid JSON in v2 review JSON "${reviewJsonPath}": ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  if (
-    !isPlainObject(reviewRaw) ||
-    reviewRaw.schemaVersion !== '2' ||
-    !Array.isArray(reviewRaw.tests)
-  ) {
-    throw new EvidenceError(
-      'Review input must be a schemaVersion "2" audit result with a "tests" array.',
-    );
-  }
-
-  const trimmed = reportText.trimStart();
-  if (trimmed.startsWith('<')) {
-    return convertRuntimeReportToEvidence(
-      reportText,
-      reviewRaw.tests as RuntimeMappableTest[],
-    );
+  if (reportText.trimStart().startsWith('<')) {
+    return convertRuntimeReportToEvidence(reportText, tests);
   }
 
   let reportRaw: unknown;
@@ -417,8 +335,5 @@ export async function loadRuntimeEvidence(
       `Invalid JSON in runtime report "${reportPath}": ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  return convertRuntimeReportToEvidence(
-    reportRaw,
-    reviewRaw.tests as RuntimeMappableTest[],
-  );
+  return convertRuntimeReportToEvidence(reportRaw, tests);
 }

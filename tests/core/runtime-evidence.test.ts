@@ -355,4 +355,26 @@ describe('convertRuntimeReportToEvidence', () => {
     expect(textOut).toContain('runtime.test_failed');
     expect(textOut).toContain('junit-xml-adapter@1');
   });
+
+  it('inherits testsuite file attribute and ignores fake testcase tags inside CDATA', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="suite" file="tests/math.test.ts">
+    <testcase name="adds numbers" line="4">
+      <system-out><![CDATA[<testcase name="fake" file="tests/math.test.ts" line="8" />]]></system-out>
+    </testcase>
+  </testsuite>
+</testsuites>`;
+
+    const envelope = convertRuntimeReportToEvidence(xml, [
+      makeTest({ testId: testIdA, line: 4, name: 'adds numbers' }),
+      makeTest({ testId: testIdB, line: 8, name: 'fake' }),
+    ]);
+
+    expect(envelope.records).toHaveLength(1);
+    expect(envelope.records[0]).toMatchObject({
+      kind: 'runtime.test_passed',
+      subject: { testId: testIdA },
+    });
+  });
 });

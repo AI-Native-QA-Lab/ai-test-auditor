@@ -1,36 +1,25 @@
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
 import {
   EVIDENCE_LIMITS,
   EvidenceError,
+  isPlainObject,
+  loadBoundedTextFile,
+  loadV2ReviewTests,
+  matchesRelativeFilePath,
+  normalizePosixPath,
   parseEvidenceEnvelope,
+  positiveInt,
   type EvidenceConfidenceLevel,
   type EvidenceEnvelope,
   type EvidenceRecord,
+  type MappableV2Test,
 } from './evidence.js';
+
+export type StrykerMappableTest = MappableV2Test;
 
 interface StrykerLocation {
   readonly start?: { readonly line?: unknown };
   readonly end?: { readonly line?: unknown };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
-function normalizePosixPath(value: string): string {
-  return value.replaceAll('\\', '/').replace(/^\.\//, '');
-}
-
-function positiveInt(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1
-    ? value
-    : undefined;
 }
 
 function parseSourceLines(
@@ -48,13 +37,6 @@ function parseSourceLines(
   }
   const end = isPlainObject(loc.end) ? positiveInt(loc.end.line) : start;
   return { start, end: end !== undefined && end >= start ? end : start };
-}
-
-export interface StrykerMappableTest {
-  readonly name: string;
-  readonly line: number;
-  readonly testId?: string;
-  readonly relativeFilePath?: string;
 }
 
 function buildStrykerTestIdMap(
@@ -80,9 +62,8 @@ function buildStrykerTestIdMap(
     if (!isPlainObject(fileEntry) || !Array.isArray(fileEntry.tests)) {
       continue;
     }
-    const normalizedPath = normalizePosixPath(rawPath);
-    const sameFile = v2Tests.filter(
-      (test) => normalizePosixPath(test.relativeFilePath) === normalizedPath,
+    const sameFile = v2Tests.filter((test) =>
+      matchesRelativeFilePath(rawPath, test.relativeFilePath),
     );
     if (sameFile.length === 0) {
       continue;
@@ -236,76 +217,21 @@ export function convertStrykerReportToEvidence(
   });
 }
 
-async function loadBoundedJson(
-  filePath: string,
-  label: string,
-): Promise<unknown> {
-  let handle;
-  try {
-    handle = await open(filePath, 'r');
-  } catch (error) {
-    throw new EvidenceError(
-      `Failed to read ${label} "${filePath}": ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  try {
-    const info = await handle.stat();
-    if (!info.isFile()) {
-      throw new EvidenceError(`${label} "${filePath}" must be a regular file.`);
-    }
-    if (info.size > EVIDENCE_LIMITS.maxFileBytes) {
-      throw new EvidenceError(
-        `${label} "${filePath}" exceeds max size of ${EVIDENCE_LIMITS.maxFileBytes} bytes.`,
-      );
-    }
-    const chunks: Buffer[] = [];
-    let totalBytes = 0;
-    const buffer = Buffer.allocUnsafe(64 * 1024);
-    while (true) {
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
-      if (bytesRead === 0) {
-        break;
-      }
-      totalBytes += bytesRead;
-      if (totalBytes > EVIDENCE_LIMITS.maxFileBytes) {
-        throw new EvidenceError(
-          `${label} "${filePath}" exceeds max size of ${EVIDENCE_LIMITS.maxFileBytes} bytes.`,
-        );
-      }
-      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
-    }
-    const raw = Buffer.concat(chunks, totalBytes).toString('utf8');
-    try {
-      return JSON.parse(raw) as unknown;
-    } catch (error) {
-      throw new EvidenceError(
-        `Invalid JSON in ${label} "${filePath}": ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  } finally {
-    await handle.close();
-  }
-}
-
 export async function loadStrykerEvidence(
   strykerReportPath: string,
   reviewJsonPath: string,
 ): Promise<EvidenceEnvelope> {
-  const [strykerRaw, reviewRaw] = await Promise.all([
-    loadBoundedJson(strykerReportPath, 'Stryker report'),
-    loadBoundedJson(reviewJsonPath, 'v2 review JSON'),
+  const [strykerText, tests] = await Promise.all([
+    loadBoundedTextFile(strykerReportPath, 'Stryker report'),
+    loadV2ReviewTests(reviewJsonPath),
   ]);
-  if (
-    !isPlainObject(reviewRaw) ||
-    reviewRaw.schemaVersion !== '2' ||
-    !Array.isArray(reviewRaw.tests)
-  ) {
+  let strykerRaw: unknown;
+  try {
+    strykerRaw = JSON.parse(strykerText) as unknown;
+  } catch (error) {
     throw new EvidenceError(
-      'Review input must be a schemaVersion "2" audit result with a "tests" array.',
+      `Invalid JSON in Stryker report "${strykerReportPath}": ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  return convertStrykerReportToEvidence(
-    strykerRaw,
-    reviewRaw.tests as StrykerMappableTest[],
-  );
+  return convertStrykerReportToEvidence(strykerRaw, tests);
 }

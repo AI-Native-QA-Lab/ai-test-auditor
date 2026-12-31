@@ -154,6 +154,42 @@ describe('convertStrykerReportToEvidence', () => {
     expect(envelope.records).toEqual([]);
   });
 
+  it('matches Stryker testFiles entries by path suffix when report paths include a repo prefix', () => {
+    const strykerReport = {
+      schemaVersion: '1.7',
+      testFiles: {
+        '/workspace/repo/tests/math.test.ts': {
+          tests: [
+            {
+              id: 't1',
+              name: 'adds numbers',
+              location: { start: { line: 4 } },
+            },
+          ],
+        },
+      },
+      files: {
+        'src/math.ts': {
+          mutants: [
+            {
+              id: '1',
+              mutatorName: 'ArithmeticOperator',
+              status: 'Survived',
+              coveredBy: ['t1'],
+            },
+          ],
+        },
+      },
+    };
+
+    const envelope = convertStrykerReportToEvidence(strykerReport, [
+      makeTestCase({ testId: testIdA, line: 4 }),
+    ]);
+
+    expect(envelope.records).toHaveLength(1);
+    expect(envelope.records[0]?.subject.testId).toBe(testIdA);
+  });
+
   it('rejects malformed Stryker reports with EvidenceError', () => {
     expect(() => convertStrykerReportToEvidence(null, [])).toThrow(
       EvidenceError,

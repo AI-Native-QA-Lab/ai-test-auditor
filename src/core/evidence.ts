@@ -448,3 +448,105 @@ function requireLineNumber(value: unknown, label: string): number {
   }
   return value;
 }
+
+export interface MappableV2Test {
+  readonly name: string;
+  readonly line: number;
+  readonly testId?: string;
+  readonly relativeFilePath?: string;
+}
+
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+export function normalizePosixPath(value: string): string {
+  return value.replaceAll('\\', '/').replace(/^\.\//, '');
+}
+
+export function matchesRelativeFilePath(
+  reportPath: string,
+  relativePath: string,
+): boolean {
+  const normReport = normalizePosixPath(reportPath);
+  const normRel = normalizePosixPath(relativePath);
+  return normReport === normRel || normReport.endsWith(`/${normRel}`);
+}
+
+export function positiveInt(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1
+    ? value
+    : undefined;
+}
+
+export async function loadBoundedTextFile(
+  filePath: string,
+  label: string,
+): Promise<string> {
+  let handle;
+  try {
+    handle = await open(filePath, 'r');
+  } catch (error) {
+    throw new EvidenceError(
+      `Failed to read ${label} "${filePath}": ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      throw new EvidenceError(`${label} "${filePath}" must be a regular file.`);
+    }
+    if (info.size > EVIDENCE_LIMITS.maxFileBytes) {
+      throw new EvidenceError(
+        `${label} "${filePath}" exceeds max size of ${EVIDENCE_LIMITS.maxFileBytes} bytes.`,
+      );
+    }
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    while (true) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+      if (bytesRead === 0) break;
+      totalBytes += bytesRead;
+      if (totalBytes > EVIDENCE_LIMITS.maxFileBytes) {
+        throw new EvidenceError(
+          `${label} "${filePath}" exceeds max size of ${EVIDENCE_LIMITS.maxFileBytes} bytes.`,
+        );
+      }
+      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+    }
+    return Buffer.concat(chunks, totalBytes).toString('utf8');
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function loadV2ReviewTests(
+  reviewJsonPath: string,
+): Promise<readonly MappableV2Test[]> {
+  const raw = await loadBoundedTextFile(reviewJsonPath, 'v2 review JSON');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch (error) {
+    throw new EvidenceError(
+      `Invalid JSON in v2 review JSON "${reviewJsonPath}": ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (
+    !isPlainObject(parsed) ||
+    parsed.schemaVersion !== '2' ||
+    !Array.isArray(parsed.tests)
+  ) {
+    throw new EvidenceError(
+      'Review input must be a schemaVersion "2" audit result with a "tests" array.',
+    );
+  }
+  return parsed.tests as MappableV2Test[];
+}
